@@ -371,6 +371,13 @@
                     </span>
                 </div>
 
+                <div class="mb-3">
+                    <label for="photoDescriptionInput" class="block text-xs font-medium text-slate-600 mb-1">
+                        📝 補充描述餐點品項／份量（選填，拍照或上傳前填寫可提升 AI 判別準確度）
+                    </label>
+                    <input type="text" id="photoDescriptionInput" placeholder="例如：舒肥雞胸肉約 150g、白飯只吃一半、無糖豆漿 300ml、少油沒淋醬..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+
                 <!-- Mobile Direct Camera & Album Buttons -->
                 <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFiles(this.files)">
                 <input type="file" id="fileInput" multiple accept="image/*" class="hidden" onchange="handleFiles(this.files)">
@@ -793,11 +800,24 @@
                     <div class="font-semibold text-slate-800" id="exportPreviewRange">📅 匯出區間：全部日期</div>
                     <div id="exportPreviewStats">🍽️ 餐點：0 筆（含 0 張照片）｜💧 身體狀態：0 天</div>
                 </div>
+
+                <!-- Dynamic LINE Share Ready / Desktop Helper Box -->
+                <div id="lineShareActionBox" class="hidden rounded-xl p-3.5 text-xs space-y-2.5 border"></div>
+
+                <div class="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                    <span>📱 手機可直接透過系統分享把 Excel 檔傳到 LINE 聊天室</span>
+                    <button type="button" id="shareLineTextOnlyBtn" onclick="shareSummaryTextToLine()" class="text-[#06C755] hover:underline font-semibold whitespace-nowrap ml-2">
+                        僅傳文字摘要到 LINE ↗
+                    </button>
+                </div>
             </div>
-            <div class="bg-slate-50 px-6 py-3.5 flex justify-end gap-2 border-t border-slate-200">
+            <div class="bg-slate-50 px-6 py-3.5 flex flex-wrap justify-end gap-2 border-t border-slate-200">
                 <button onclick="closeExcelExportModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg transition">取消</button>
-                <button id="confirmExportExcelBtn" onclick="confirmExcelExport()" class="px-5 py-2 text-sm font-semibold bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-lg shadow-sm transition">
-                    📊 確認並下載 (.xlsx)
+                <button id="confirmExportExcelBtn" onclick="confirmExcelExport()" class="px-4 py-2 text-sm font-semibold bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-lg shadow-sm transition">
+                    📊 下載 (.xlsx)
+                </button>
+                <button id="confirmShareLineBtn" onclick="confirmExcelShareToLine()" class="px-4 py-2 text-sm font-bold bg-[#06C755] hover:bg-[#05b34c] disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-lg shadow-sm transition flex items-center gap-1.5">
+                    <span>💬</span> 傳送 Excel 到 LINE
                 </button>
             </div>
         </div>
@@ -1478,7 +1498,7 @@
             }
         }
 
-        async function callGeminiFoodAnalysis(imageDataUrl) {
+        async function callGeminiFoodAnalysis(imageDataUrl, userHint = '') {
             const apiKey = (settings.apiKey || '').trim();
             if (!apiKey) {
                 throw new Error('NO_API_KEY');
@@ -1492,7 +1512,11 @@
             const base64Data = match[2];
             const model = settings.model || 'gemini-2.5-flash';
 
-            const prompt = `你是一位專業的台灣營養師。請仔細辨識這張餐點照片中的食物內容與份量，並以繁體中文估算營養成分。
+            const hintBlock = userHint && userHint.trim()
+                ? `\n【使用者補充說明的實際品項、份量或調味細節（請務必優先採納這些資訊，並結合照片視覺份量綜合精算）】：\n${userHint.trim()}\n`
+                : '';
+
+            const prompt = `你是一位專業的台灣營養師。請仔細辨識這張餐點照片中的食物內容與份量，並以繁體中文估算營養成分。${hintBlock}
 請嚴格只回傳一個 JSON 物件，欄位如下：
 {
   "foodName": "簡潔明確的餐點名稱與主要配菜（例如：香煎雞腿排便當（白飯、高麗菜、荷包蛋））",
@@ -1500,7 +1524,7 @@
   "protein": 數字（蛋白質克數，最多一位小數）,
   "fat": 數字（脂肪克數，最多一位小數）,
   "carbs": 數字（碳水化合物克數，最多一位小數）,
-  "remark": "簡短營養點評與份量估計依據（15~40字繁體中文）"
+  "remark": "簡短營養點評與份量估計依據（15~45字繁體中文）"
 }`;
 
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1575,7 +1599,7 @@
             renderRecords();
 
             try {
-                const aiResult = await callGeminiFoodAnalysis(rec.imageSrc);
+                const aiResult = await callGeminiFoodAnalysis(rec.imageSrc, rec.userHint || '');
                 rec.foodName = aiResult.foodName;
                 rec.calories = aiResult.calories;
                 rec.protein = aiResult.protein;
@@ -2522,6 +2546,8 @@
 
             const dateVal = document.getElementById('recordDate').value || getLocalTodayStr();
             const mealTypeVal = document.getElementById('mealTypeSelect').value;
+            const hintInput = document.getElementById('photoDescriptionInput');
+            const userHint = (hintInput ? hintInput.value : '').trim();
             const shouldAutoAI = settings.autoAnalyze && Boolean(settings.apiKey && settings.apiKey.trim());
 
             const createdIds = [];
@@ -2529,11 +2555,13 @@
                 try {
                     const compressed = await compressImageFile(file);
                     const cleanFileName = (file.name || '').replace(/\.[^/.]+$/, '').trim();
+                    const initialName = userHint || (cleanFileName && !/^image$/i.test(cleanFileName) ? cleanFileName : '餐點照片（待編輯）');
                     const newRecord = {
                         id: generateId(),
                         rawDate: dateVal,
                         mealType: mealTypeVal,
-                        foodName: cleanFileName && !/^image$/i.test(cleanFileName) ? cleanFileName : '餐點照片（待編輯）',
+                        foodName: initialName,
+                        userHint,
                         calories: 450,
                         protein: 25,
                         fat: 12,
@@ -2556,6 +2584,7 @@
             document.getElementById('fileInput').value = '';
             const camInput = document.getElementById('cameraInput');
             if (camInput) camInput.value = '';
+            if (hintInput) hintInput.value = '';
             renderRecords();
             renderDashboard();
 
@@ -2846,6 +2875,12 @@
                                 </label>
                             </div>
 
+                            ${rec.imageSrc ? `
+                                <div>
+                                    <input type="text" value="${escapeHtml(rec.userHint || '')}" onchange="updateField('${safeId}', 'userHint', this.value)" placeholder="🎯 補充品項／份量給 AI（例如：飯吃一半、雞胸150g；改完點「重新辨識」更精準）" class="w-full px-3 py-1.5 border border-indigo-200/80 bg-indigo-50/40 focus:bg-white rounded-lg text-xs text-indigo-900 placeholder:text-indigo-400 focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+                                </div>
+                            ` : ''}
+
                             <div>
                                 <input type="text" value="${escapeHtml(rec.remark || '')}" onchange="updateField('${safeId}', 'remark', this.value)" placeholder="備註（例如：少油少鹽、外食、營養點評...）" class="w-full px-3 py-1.5 border border-slate-200 bg-slate-50 focus:bg-white rounded-lg text-xs text-slate-600 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                             </div>
@@ -2975,6 +3010,7 @@
                             rawDate: r.rawDate || getLocalTodayStr(),
                             mealType: r.mealType || '午餐',
                             foodName: r.foodName || '餐點',
+                            userHint: r.userHint || '',
                             calories: Number(r.calories) || 0,
                             protein: Number(r.protein) || 0,
                             fat: Number(r.fat) || 0,
@@ -3055,6 +3091,16 @@
         // 13. Native .xlsx Export with ExcelJS (Date Range + Images + Summary)
         // ============================================================
         let currentExportPreset = 'all';
+        let pendingLineSharePayload = null;
+
+        function resetLineShareActionBox() {
+            pendingLineSharePayload = null;
+            const box = document.getElementById('lineShareActionBox');
+            if (box) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+            }
+        }
 
         function getAllRecordedDatesSorted() {
             return Array.from(new Set([
@@ -3159,6 +3205,10 @@
             const rangeEl = document.getElementById('exportPreviewRange');
             const statsEl = document.getElementById('exportPreviewStats');
             const confirmBtn = document.getElementById('confirmExportExcelBtn');
+            const lineBtn = document.getElementById('confirmShareLineBtn');
+            const textOnlyBtn = document.getElementById('shareLineTextOnlyBtn');
+
+            resetLineShareActionBox();
 
             const res = getExportFilteredData();
             if (!res.valid) {
@@ -3166,6 +3216,8 @@
                 rangeEl.textContent = `⚠️ ${res.error}`;
                 statsEl.textContent = '請重新調整日期區間。';
                 confirmBtn.disabled = true;
+                if (lineBtn) lineBtn.disabled = true;
+                if (textOnlyBtn) textOnlyBtn.disabled = true;
                 return;
             }
 
@@ -3184,6 +3236,8 @@
                 rangeEl.textContent = `📅 匯出區間：${rangeLabel}`;
                 statsEl.textContent = '⚠️ 此日期範圍內沒有任何餐點、運動或身體狀態紀錄。';
                 confirmBtn.disabled = true;
+                if (lineBtn) lineBtn.disabled = true;
+                if (textOnlyBtn) textOnlyBtn.disabled = true;
                 return;
             }
 
@@ -3191,6 +3245,8 @@
             rangeEl.textContent = `📅 匯出區間：${rangeLabel}`;
             statsEl.textContent = `🍽️ 餐點：${mealCount} 筆（${photoCount} 圖）｜🏃 運動：${workoutCount} 筆｜💧 狀態：${statusCount} 天｜共 ${totalDays} 天`;
             confirmBtn.disabled = false;
+            if (lineBtn) lineBtn.disabled = false;
+            if (textOnlyBtn) textOnlyBtn.disabled = false;
         }
 
         function openExcelExportModal() {
@@ -3198,12 +3254,86 @@
                 showToast('目前沒有任何紀錄可匯出', 'warning');
                 return;
             }
+            resetLineShareActionBox();
             applyExportPreset('all');
             document.getElementById('excelExportModal').classList.remove('hidden');
         }
 
         function closeExcelExportModal() {
+            resetLineShareActionBox();
             document.getElementById('excelExportModal').classList.add('hidden');
+        }
+
+        function buildLineSummaryText(scope) {
+            const rangeText = scope.isAll
+                ? (scope.start && scope.end ? `${formatDateSlash(scope.start)}～${formatDateSlash(scope.end)}` : getLocalTodayStr())
+                : (scope.start === scope.end ? formatDateSlash(scope.start) : `${formatDateSlash(scope.start)}～${formatDateSlash(scope.end)}`);
+
+            const totalCal = Math.round((scope.filteredRecords || []).reduce((s, r) => s + (Number(r.calories) || 0), 0));
+            const totalBurn = Math.round((scope.filteredWorkouts || []).reduce((s, w) => s + (Number(w.caloriesBurned) || 0), 0));
+            const totalMin = Math.round((scope.filteredWorkouts || []).reduce((s, w) => s + (Number(w.durationMin) || 0), 0));
+            const totalSteps = Math.round((scope.filteredWorkouts || []).reduce((s, w) => s + (Number(w.steps) || 0), 0));
+            const dayCount = Math.max(1, (scope.filteredDates || []).length);
+
+            const lines = [
+                `📊 每日飲食與運動紀錄表（${rangeText}）`,
+                `🍽️ 餐點 ${(scope.filteredRecords || []).length} 筆｜總攝取 ${totalCal.toLocaleString()} kcal` + (dayCount > 1 ? `（日均 ${Math.round(totalCal / dayCount).toLocaleString()} kcal）` : ''),
+                `🏃 運動 ${(scope.filteredWorkouts || []).length} 筆｜總消耗 ${totalBurn.toLocaleString()} kcal｜${totalMin} 分鐘｜${totalSteps.toLocaleString()} 步`,
+                `⚖️ 淨熱量 ${(totalCal - totalBurn).toLocaleString()} kcal`
+            ];
+
+            if (dayCount === 1 && scope.filteredDates[0]) {
+                const st = dailyStatusMap[scope.filteredDates[0]];
+                if (st) {
+                    lines.push(`💧 喝水 ${st.water} ml｜🚽 排便 ${st.poop} 次`);
+                }
+            }
+            return lines.join('\n');
+        }
+
+        function triggerBlobDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.rel = 'noopener';
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+
+        function openLineTextShareUrl(text) {
+            const lineUrl = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
+            window.open(lineUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function shareSummaryTextToLine() {
+            const res = getExportFilteredData();
+            if (!res.valid || (res.filteredRecords.length === 0 && res.filteredWorkouts.length === 0 && res.filteredDates.length === 0)) {
+                showToast(res.error || '此日期範圍沒有可分享的紀錄', 'warning');
+                return;
+            }
+            const text = buildLineSummaryText(res);
+            openLineTextShareUrl(text);
+        }
+
+        async function triggerPendingNativeShare() {
+            if (!pendingLineSharePayload || !pendingLineSharePayload.file) return;
+            try {
+                await navigator.share({
+                    files: [pendingLineSharePayload.file],
+                    title: pendingLineSharePayload.filename,
+                    text: pendingLineSharePayload.summaryText
+                });
+                closeExcelExportModal();
+                showToast('已開啟分享選單傳送 Excel！', 'success');
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                // Fallback to direct download + LINE text share if file share still rejected
+                triggerBlobDownload(pendingLineSharePayload.blob, pendingLineSharePayload.filename);
+                showToast('系統不支援直接附加檔案，已改為下載 Excel 檔，可直接傳給 LINE', 'warning', 4500);
+            }
         }
 
         async function confirmExcelExport() {
@@ -3220,10 +3350,109 @@
             await generateExcel(res);
         }
 
+        async function confirmExcelShareToLine() {
+            const res = getExportFilteredData();
+            if (!res.valid) {
+                showToast(res.error || '請選擇有效的日期區間', 'warning');
+                return;
+            }
+            if (res.filteredRecords.length === 0 && res.filteredWorkouts.length === 0 && res.filteredDates.length === 0) {
+                showToast('此日期範圍內沒有任何紀錄可傳送', 'warning');
+                return;
+            }
+
+            const lineBtn = document.getElementById('confirmShareLineBtn');
+            const origHtml = lineBtn.innerHTML;
+            lineBtn.disabled = true;
+            lineBtn.innerHTML = '<span>⏳</span> 產生檔案中...';
+
+            try {
+                const built = await buildExcelWorkbookFile(res);
+                if (!built) return;
+
+                const summaryText = buildLineSummaryText(res);
+                pendingLineSharePayload = { ...built, summaryText };
+
+                const canShareFiles = Boolean(
+                    typeof navigator !== 'undefined' &&
+                    typeof navigator.share === 'function' &&
+                    typeof navigator.canShare === 'function' &&
+                    navigator.canShare({ files: [built.file] })
+                );
+
+                if (canShareFiles) {
+                    try {
+                        await navigator.share({
+                            files: [built.file],
+                            title: built.filename,
+                            text: summaryText
+                        });
+                        closeExcelExportModal();
+                        showToast('已成功呼叫分享選單！請選擇 LINE 傳送 Excel', 'success');
+                        return;
+                    } catch (shareErr) {
+                        if (shareErr && shareErr.name === 'AbortError') {
+                            return;
+                        }
+                        // On iOS Safari, async Excel generation may exceed gesture timeout;
+                        // show an instant 1-tap button that calls navigator.share synchronously!
+                        const box = document.getElementById('lineShareActionBox');
+                        box.className = 'rounded-xl p-3.5 text-xs space-y-2.5 border border-[#06C755]/40 bg-emerald-50 text-slate-700';
+                        box.innerHTML = `
+                            <div class="font-bold text-emerald-800">✅ Excel 報表已準備就緒（${escapeHtml(built.filename)}）</div>
+                            <p class="text-slate-600">請再點一下下方按鈕開啟系統分享選單，並選擇 <strong>LINE</strong> 即可直接傳送檔案：</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="triggerPendingNativeShare()" class="flex-1 bg-[#06C755] hover:bg-[#05b34c] text-white font-bold py-2.5 px-4 rounded-lg shadow-sm transition">
+                                    💬 立即選擇 LINE 傳送 Excel
+                                </button>
+                                <button type="button" onclick="triggerBlobDownload(pendingLineSharePayload.blob, pendingLineSharePayload.filename)" class="bg-white border border-slate-300 text-slate-700 font-medium py-2.5 px-3 rounded-lg">
+                                    改為下載
+                                </button>
+                            </div>
+                        `;
+                        box.classList.remove('hidden');
+                        return;
+                    }
+                }
+
+                // Desktop / browsers without Web Share file support: download file + guide to drag into LINE + offer text share
+                triggerBlobDownload(built.blob, built.filename);
+                const box = document.getElementById('lineShareActionBox');
+                box.className = 'rounded-xl p-3.5 text-xs space-y-2.5 border border-emerald-200 bg-emerald-50/80 text-slate-700';
+                box.innerHTML = `
+                    <div class="font-bold text-emerald-800">✅ 已自動下載「${escapeHtml(built.filename)}」</div>
+                    <p class="text-slate-600 leading-relaxed">
+                        目前瀏覽器（通常是電腦版）不支援網頁直接附加檔案進 LINE。<br>
+                        請直接把剛下載好的 Excel 檔拖進電腦版 <strong>LINE 聊天室</strong> 傳送（用手機開啟本網址點此按鈕可直接喚起系統分享選 LINE 傳檔）。
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="openLineTextShareUrl(pendingLineSharePayload.summaryText)" class="bg-[#06C755] hover:bg-[#05b34c] text-white font-bold py-2 px-3.5 rounded-lg shadow-sm transition">
+                            💬 先傳文字摘要到 LINE
+                        </button>
+                    </div>
+                `;
+                box.classList.remove('hidden');
+                showToast('已下載 Excel 檔！可直接拖進電腦版 LINE 傳送', 'success', 4000);
+            } catch (err) {
+                console.error(err);
+                showToast(`準備 Excel 失敗：${err.message}`, 'error', 5000);
+            } finally {
+                lineBtn.disabled = false;
+                lineBtn.innerHTML = origHtml;
+            }
+        }
+
         async function generateExcel(exportScope = null) {
+            const built = await buildExcelWorkbookFile(exportScope);
+            if (!built) return;
+            triggerBlobDownload(built.blob, built.filename);
+            showToast('原生 Excel (.xlsx) 報表匯出成功！', 'success');
+        }
+
+        async function buildExcelWorkbookFile(exportScope = null) {
             if (typeof ExcelJS === 'undefined') {
                 showToast('ExcelJS 函式庫尚未載入完成，請確認網路連線後再試', 'error');
-                return;
+                return null;
             }
 
             const scope = exportScope || {
@@ -3237,7 +3466,7 @@
 
             if (scope.filteredRecords.length === 0 && scope.filteredWorkouts.length === 0 && scope.filteredDates.length === 0) {
                 showToast('目前沒有任何紀錄可匯出', 'warning');
-                return;
+                return null;
             }
 
             showToast('正在產生原生 Excel (.xlsx) 報表...', 'info', 2500);
@@ -3630,28 +3859,20 @@
                     });
                 }
 
-                // Write and trigger download
+                // Write workbook buffer and return File/Blob
                 const buffer = await workbook.xlsx.writeBuffer();
-                const blob = new Blob([buffer], {
-                    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.rel = 'noopener';
+                const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                const blob = new Blob([buffer], { type: mimeType });
                 const filenameSuffix = scope.isAll
                     ? `全部_${getLocalTodayStr()}`
                     : (scope.start === scope.end ? scope.start : `${scope.start}_至_${scope.end}`);
-                a.download = `每日飲食紀錄_${filenameSuffix}.xlsx`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 10000);
-
-                showToast('原生 Excel (.xlsx) 報表匯出成功！', 'success');
+                const filename = `每日飲食紀錄_${filenameSuffix}.xlsx`;
+                const file = new File([blob], filename, { type: mimeType });
+                return { blob, file, filename };
             } catch (err) {
                 console.error(err);
                 showToast(`匯出 Excel 失敗：${err.message}`, 'error', 5000);
+                return null;
             }
         }
 
