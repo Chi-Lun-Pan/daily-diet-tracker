@@ -1144,8 +1144,9 @@
                         </optgroup>
                         <optgroup label="Gemini 3 / 2.5 系列">
                             <option value="gemini-3.8-flash">gemini-3.8-flash（Gemini 3.8 Flash：最新快速高精度）</option>
-                            <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview（Gemini 3.1 Pro）</option>
-                            <option value="gemini-2.5-flash">gemini-2.5-flash（快速且準確）</option>
+                            <option value="gemini-3.5-flash">gemini-3.5-flash（Gemini 3.5 Flash：高準確度）</option>
+                            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（Gemini 3.5 Flash-Lite：超快穩定）</option>
+                            <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview（Gemini 3.1 Pro：需付費方案）</option>
                             <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（輕量省額度）</option>
                         </optgroup>
                         <optgroup id="fetchedModelsGroup" label="實測可用模型" class="hidden"></optgroup>
@@ -2915,11 +2916,13 @@
             'gemini-4-hydrogen',
             'gemini-3.8-flash',
             'gemini-3.5-flash',
+            'gemini-3.5-flash-lite',
+            'gemini-3-flash-preview',
             'gemini-3-flash',
-            'gemini-2.5-flash',
             'gemini-2.5-flash-lite',
             'gemini-2.0-flash'
         ];
+        const DEPRECATED_NEW_USER_MODELS = new Set(['gemini-2.5-pro', 'gemini-2.5-flash']);
         const clientFailedModelsCooldown = new Map();
         let cachedAutoModelsList = null;
         let cachedAutoModelsKeyTail = '';
@@ -2963,7 +2966,7 @@
             const ordered = [];
             const seen = new Set();
             const addCandidate = (id) => {
-                if (!id || seen.has(id)) return;
+                if (!id || seen.has(id) || DEPRECATED_NEW_USER_MODELS.has(id)) return;
                 const coolExp = clientFailedModelsCooldown.get(`${tail}:${id}`);
                 if (coolExp && Date.now() < coolExp) return;
                 seen.add(id);
@@ -2978,43 +2981,56 @@
             }
 
             if (availableIds.length > 0) {
-                // Keep at most 2 flagship/Pro candidates upfront so limit-0 Pro models don't block fast latest Flash models
-                let flagshipCount = 0;
-                ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3-pro-preview'].forEach(p => {
-                    if (availableIds.includes(p) && flagshipCount < 2) {
+                // Keep at most 1 flagship/Pro candidate upfront so limit-0 Pro models don't block fast latest Flash models
+                for (const p of ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3-pro-preview']) {
+                    if (availableIds.includes(p)) {
                         const prevSize = ordered.length;
                         addCandidate(p);
-                        if (ordered.length > prevSize) flagshipCount++;
+                        if (ordered.length > prevSize) break;
                     }
-                });
-                ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].forEach(p => {
+                }
+                ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3-flash', 'gemini-2.5-flash-lite'].forEach(p => {
                     if (availableIds.includes(p)) addCandidate(p);
                 });
-                availableIds.filter(id => /(hydrogen|flash)/i.test(id)).forEach(addCandidate);
-                availableIds.filter(id => /pro/i.test(id)).forEach(addCandidate);
+                availableIds.filter(id => /(hydrogen|flash|lite)/i.test(id)).forEach(addCandidate);
+                availableIds.filter(id => /(neon|carbon|pro)/i.test(id)).forEach(addCandidate);
                 availableIds.forEach(addCandidate);
             } else {
                 // Fallback static priority list if listing endpoint was unavailable
                 AUTO_MODEL_PRIORITY.forEach(addCandidate);
             }
 
-            cachedAutoModelsList = ordered.slice(0, 6);
+            cachedAutoModelsList = ordered.slice(0, 8);
             cachedAutoModelsKeyTail = tail;
             return cachedAutoModelsList;
         }
 
-        function buildClientModelRequestBody(requestBody, modelId, allowThinkingConfig = true) {
-            if (!allowThinkingConfig) return requestBody;
-            if (!/(gemini-2\.5|gemini-3|gemini-4)/i.test(modelId)) return requestBody;
+        function buildClientModelRequestBody(requestBody, modelId, thinkingMode = 'auto') {
+            if (thinkingMode === 'none') return requestBody;
             if (requestBody?.generationConfig?.thinkingConfig) return requestBody;
+            const isGen3Or4 = /(gemini-3|gemini-4)/i.test(modelId);
+            const isGen25 = /gemini-2\.5/i.test(modelId);
             const isProOrFlagship = /(pro|neon|carbon)/i.test(modelId);
-            return {
-                ...requestBody,
-                generationConfig: {
-                    ...(requestBody.generationConfig || {}),
-                    thinkingConfig: { thinkingBudget: isProOrFlagship ? 256 : 0 }
-                }
-            };
+            if (isGen3Or4) {
+                const level = thinkingMode === 'low' || isProOrFlagship ? 'low' : 'minimal';
+                return {
+                    ...requestBody,
+                    generationConfig: {
+                        ...(requestBody.generationConfig || {}),
+                        thinkingConfig: { thinkingLevel: level }
+                    }
+                };
+            }
+            if (isGen25) {
+                return {
+                    ...requestBody,
+                    generationConfig: {
+                        ...(requestBody.generationConfig || {}),
+                        thinkingConfig: { thinkingBudget: isProOrFlagship ? 256 : 0 }
+                    }
+                };
+            }
+            return requestBody;
         }
 
         async function callGeminiGenerateContent(apiKey, requestBody, modelPreference = null, forceRefresh = false) {
@@ -3022,27 +3038,33 @@
             const isAuto = pref === 'auto' || !pref;
             const tail = apiKey.slice(-6);
             const candidates = isAuto
-                ? (await getAutoModelCandidates(apiKey, forceRefresh)).slice(0, 6)
+                ? (await getAutoModelCandidates(apiKey, forceRefresh)).slice(0, 8)
                 : [pref];
 
             let lastError = null;
             for (let i = 0; i < candidates.length; i++) {
                 const candidateModel = candidates[i];
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
-                const timeoutMs = /(pro|neon|carbon)/i.test(candidateModel) ? 24000 : 18000;
-                const sendOnce = (withThinkingCap) => geminiSecureFetch(url, apiKey, {
+                const timeoutMs = /lite/i.test(candidateModel) ? 22000 : 28000;
+                const sendOnce = (thinkingMode) => geminiSecureFetch(url, apiKey, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
-                    body: JSON.stringify(buildClientModelRequestBody(requestBody, candidateModel, withThinkingCap))
+                    body: JSON.stringify(buildClientModelRequestBody(requestBody, candidateModel, thinkingMode))
                 });
 
                 try {
-                    let resp = await sendOnce(true);
+                    let resp = await sendOnce('auto');
                     let data = await resp.json().catch(() => ({}));
                     if (resp.status === 400 && /thinking/i.test(data?.error?.message || '')) {
-                        resp = await sendOnce(false);
-                        data = await resp.json().catch(() => ({}));
+                        if (/minimal/i.test(data?.error?.message || '')) {
+                            resp = await sendOnce('low');
+                            data = await resp.json().catch(() => ({}));
+                        }
+                        if (resp.status === 400) {
+                            resp = await sendOnce('none');
+                            data = await resp.json().catch(() => ({}));
+                        }
                     }
                     if (resp.ok) {
                         if (isAuto) {
@@ -3416,7 +3438,7 @@
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined,
+                    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined,
                     body: JSON.stringify({
                         imageDataUrl,
                         userHint: userHint || '',

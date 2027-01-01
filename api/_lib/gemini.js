@@ -11,11 +11,17 @@ const FAST_LATEST_PRIORITY = [
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
   'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
   'gemini-3-flash',
-  'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.0-flash'
 ];
+
+const DEPRECATED_NEW_USER_MODELS = new Set([
+  'gemini-2.5-pro',
+  'gemini-2.5-flash'
+]);
 
 const AUTO_MODEL_PRIORITY = [...FLAGSHIP_PRIORITY, ...FAST_LATEST_PRIORITY];
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{2,80}$/;
@@ -224,6 +230,10 @@ function compareNewerModelDesc(a, b) {
   };
   const diff = ver(b) - ver(a);
   if (diff !== 0) return diff;
+  // Prefer non-lite before lite at the same version
+  const aLite = /lite/i.test(a) ? 1 : 0;
+  const bLite = /lite/i.test(b) ? 1 : 0;
+  if (aLite !== bLite) return aLite - bLite;
   return b.localeCompare(a);
 }
 
@@ -231,25 +241,30 @@ async function resolveAutoCandidates(userEmail = '', apiKey = '') {
   const keyId = getKeyCacheId(apiKey);
   const ordered = [];
   const pushUnique = (id) => {
-    if (id && MODEL_ID_REGEX.test(id) && !ordered.includes(id) && !isModelInCooldown(keyId, id)) {
+    if (
+      id &&
+      MODEL_ID_REGEX.test(id) &&
+      !DEPRECATED_NEW_USER_MODELS.has(id) &&
+      !ordered.includes(id) &&
+      !isModelInCooldown(keyId, id)
+    ) {
       ordered.push(id);
     }
   };
 
-  // Fast path: if we already have a verified working model for this key, put it #1 immediately
+  // Fast path: if we already have a verified working model for this key, hit it #1 with zero /models call
   const cachedWorking = lastWorkingModelCache.get(keyId);
   const hasWarmWinner = cachedWorking && Date.now() < cachedWorking.expiresAt && !isModelInCooldown(keyId, cachedWorking.modelId);
   if (hasWarmWinner) {
     pushUnique(cachedWorking.modelId);
-    // Keep fast fallback candidates right behind it without making a /models HTTP call!
     for (const fallback of FAST_LATEST_PRIORITY) pushUnique(fallback);
-    return ordered.slice(0, 5);
+    return ordered.slice(0, 6);
   }
 
   let availableIds = [];
   try {
     const available = await listAvailableModels(userEmail);
-    availableIds = available.map((m) => m.id);
+    availableIds = available.map((m) => m.id).filter((id) => !DEPRECATED_NEW_USER_MODELS.has(id));
   } catch (err) {
     console.error('[gemini] listAvailableModels fallback:', redactSecrets(err?.message || err));
   }
@@ -257,54 +272,68 @@ async function resolveAutoCandidates(userEmail = '', apiKey = '') {
   const availSet = new Set(availableIds);
 
   if (availSet.size > 0) {
-    // 1. At most 2 newest flagship/Pro models (so limit-0 Pro models never squeeze out fast working models)
-    let flagshipAdded = 0;
+    // 1. Try at most 1 newest flagship/Pro model first (fails in ~0.3s if Free Tier limit:0, succeeds immediately on Paid)
     for (const p of FLAGSHIP_PRIORITY) {
       if (availSet.has(p) && !isModelInCooldown(keyId, p)) {
         pushUnique(p);
-        flagshipAdded++;
-        if (flagshipAdded >= 2) break;
+        break;
       }
     }
-    // 2. Newest high-speed models (Hydrogen, 3.8-flash, 3.x-flash, 2.5-flash)
+    // 2. Curated newest fast & lite models (Hydrogen, 3.8-flash, 3.5-flash, 3.5-flash-lite, 2.5-flash-lite)
     for (const f of FAST_LATEST_PRIORITY) {
       if (availSet.has(f)) pushUnique(f);
     }
-    // 3. Any newly released Gemini 4 / 3 flash or hydrogen models discovered from /v1beta/models
-    const discoveredNewestFast = availableIds
-      .filter((id) => /(hydrogen|flash)/i.test(id) && !/lite/i.test(id) && !/2\.0/i.test(id))
+    // 3. All discovered flash / hydrogen / lite models sorted newest version first
+    const discoveredFast = availableIds
+      .filter((id) => /(hydrogen|flash|lite)/i.test(id))
       .sort(compareNewerModelDesc);
-    for (const id of discoveredNewestFast) pushUnique(id);
+    for (const id of discoveredFast) pushUnique(id);
 
-    // 4. Any remaining flash / pro models
-    for (const id of availableIds.filter((x) => /flash/i.test(x)).sort(compareNewerModelDesc)) pushUnique(id);
-    for (const id of availableIds.filter((x) => /pro/i.test(x)).sort(compareNewerModelDesc)) pushUnique(id);
+    // 4. Remaining flagship/Pro models as backup
+    for (const id of availableIds.filter((x) => /(neon|carbon|pro)/i.test(x)).sort(compareNewerModelDesc)) {
+      pushUnique(id);
+    }
   } else {
     for (const id of AUTO_MODEL_PRIORITY) pushUnique(id);
   }
 
-  // Always guarantee at least 1 candidate even if everything is cooling down
   if (ordered.length === 0) {
-    return ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    return ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
   }
-  return ordered.slice(0, 6);
+  return ordered.slice(0, 8);
 }
 
-function buildModelRequestBody(requestBody, modelId, allowThinkingConfig = true) {
-  if (!allowThinkingConfig) return requestBody;
-  // Cap hidden thinking tokens on Gemini 2.5 / 3 / 4 models so JSON recognition returns in ~2-4s instead of 20-40s
-  if (!/(gemini-2\.5|gemini-3|gemini-4)/i.test(modelId)) return requestBody;
+function buildModelRequestBody(requestBody, modelId, thinkingMode = 'auto') {
+  if (thinkingMode === 'none') return requestBody;
   if (requestBody?.generationConfig?.thinkingConfig) return requestBody;
 
+  // Gemini 3.x & 4.x models use thinkingLevel ('minimal' / 'low'); Gemini 2.5 uses thinkingBudget
+  const isGen3Or4 = /(gemini-3|gemini-4)/i.test(modelId);
+  const isGen25 = /gemini-2\.5/i.test(modelId);
   const isProOrFlagship = /(pro|neon|carbon)/i.test(modelId);
-  const thinkingBudget = isProOrFlagship ? 256 : 0;
-  return {
-    ...requestBody,
-    generationConfig: {
-      ...(requestBody.generationConfig || {}),
-      thinkingConfig: { thinkingBudget }
-    }
-  };
+
+  if (isGen3Or4) {
+    const level = thinkingMode === 'low' || isProOrFlagship ? 'low' : 'minimal';
+    return {
+      ...requestBody,
+      generationConfig: {
+        ...(requestBody.generationConfig || {}),
+        thinkingConfig: { thinkingLevel: level }
+      }
+    };
+  }
+
+  if (isGen25) {
+    return {
+      ...requestBody,
+      generationConfig: {
+        ...(requestBody.generationConfig || {}),
+        thinkingConfig: { thinkingBudget: isProOrFlagship ? 256 : 0 }
+      }
+    };
+  }
+
+  return requestBody;
 }
 
 export async function callGeminiGenerateContent(requestBody, modelPreference = 'auto', userEmail = '') {
@@ -320,11 +349,11 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
 
   for (const modelId of candidates) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
-    const isProModel = /(pro|neon|carbon)/i.test(modelId);
-    const timeoutMs = isProModel ? 24000 : 18000;
+    const isLite = /lite/i.test(modelId);
+    const timeoutMs = isLite ? 22000 : 28000;
 
-    const sendOnce = async (withThinkingCap) => {
-      const payload = buildModelRequestBody(requestBody, modelId, withThinkingCap);
+    const sendOnce = async (thinkingMode) => {
+      const payload = buildModelRequestBody(requestBody, modelId, thinkingMode);
       return fetch(endpoint, {
         method: 'POST',
         headers: {
@@ -337,14 +366,19 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
     };
 
     try {
-      let res = await sendOnce(true);
+      let res = await sendOnce('auto');
 
-      // If a specific model rejects thinkingConfig with 400, retry immediately without it
+      // If a model rejects thinkingLevel/thinkingConfig with HTTP 400, gracefully step down thinkingMode
       if (res.status === 400) {
         const errJson = await res.json().catch(() => ({}));
         const msg400 = errJson?.error?.message || '';
         if (/thinking/i.test(msg400)) {
-          res = await sendOnce(false);
+          if (/minimal/i.test(msg400)) {
+            res = await sendOnce('low');
+          }
+          if (res.status === 400) {
+            res = await sendOnce('none');
+          }
         } else {
           const safeMsg = redactSecrets(msg400 || 'HTTP 400');
           errors.push(`${modelId}: ${safeMsg}`);
