@@ -127,6 +127,7 @@
                         <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                             <div class="flex items-center gap-2.5">
                                 <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>餐點</span>
+                                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-orange-500 inline-block"></span>運動</span>
                                 <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-500 inline-block"></span>喝水/排便</span>
                             </div>
                             <button type="button" onclick="jumpDashboardToday(); closeDashboardCalendar();" class="text-emerald-600 hover:text-emerald-700 font-semibold">回到今天</button>
@@ -231,6 +232,72 @@
                     <div class="w-full bg-slate-200 rounded-full h-2 mt-2.5 overflow-hidden">
                         <div id="dashPoopBar" class="bg-amber-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
                     </div>
+                </div>
+            </div>
+
+            <!-- Daily Exercise & Goal Achievement Banner -->
+            <div id="dashWorkoutCard" class="mt-3.5 rounded-xl p-4 border border-orange-200/80 bg-gradient-to-r from-orange-50/70 via-amber-50/40 to-emerald-50/50">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-bold text-slate-800">🏃 當日運動消耗與達標提醒</span>
+                        <span id="dashWorkoutBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">尚未達標</span>
+                    </div>
+                    <div class="text-xs text-slate-600 bg-white/80 px-2.5 py-1 rounded-lg border border-slate-200/80">
+                        淨熱量：<strong id="dashNetCalVal" class="text-slate-800">0</strong> kcal
+                        <span class="text-slate-400">（攝取 <span id="dashNetInVal">0</span> − 消耗 <span id="dashNetBurnVal">0</span>）</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <!-- Burned Calories -->
+                    <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>🔥 運動消耗</span>
+                            <span id="dashBurnGoalText">目標 300 kcal</span>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dashBurnVal" class="text-xl font-bold text-orange-600">0</span>
+                            <span class="text-xs text-slate-500">kcal</span>
+                            <span id="dashWorkoutCount" class="ml-auto text-[11px] text-slate-400">0 筆</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+                            <div id="dashBurnBar" class="bg-orange-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Exercise Duration -->
+                    <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>⏱️ 運動時長</span>
+                            <span id="dashMinGoalText">目標 30 分鐘</span>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dashMinVal" class="text-xl font-bold text-indigo-600">0</span>
+                            <span class="text-xs text-slate-500">分鐘</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+                            <div id="dashMinBar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Steps -->
+                    <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>👟 當日步數</span>
+                            <span id="dashStepsGoalText">目標 8,000 步</span>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dashStepsVal" class="text-xl font-bold text-teal-600">0</span>
+                            <span class="text-xs text-slate-500">步</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+                            <div id="dashStepsBar" class="bg-teal-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="dashWorkoutReminder" class="mt-2.5 text-xs text-amber-800 font-medium">
+                    💪 今日尚未記錄運動，開始動一動吧！
                 </div>
             </div>
         </section>
@@ -368,11 +435,102 @@
             </div>
         </section>
 
-        <!-- Section 3: Records List with Filter, Sort, Grouping & Inline Edit -->
+        <!-- Section 3: Workout & Exercise Log with AI Burn Analysis -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 mb-6 border-l-4 border-l-orange-500">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">3. 運動紀錄與 AI 消耗熱量分析</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">手動輸入過的運動會自動記憶到下拉選單，支援記錄時長、步數並用 Gemini AI 估算消耗熱量</p>
+                </div>
+                <span class="text-xs font-semibold bg-orange-50 text-orange-700 px-2.5 py-1 rounded-full">
+                    共 <span id="workoutTotalCount">0</span> 筆運動
+                </span>
+            </div>
+
+            <!-- Add Workout Form -->
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-3 mb-5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">運動日期</label>
+                        <input type="date" id="workoutDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="syncDateFromWorkout(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-medium text-slate-600">從過往紀錄快速選擇</label>
+                            <button type="button" id="clearExerciseHistoryBtn" onclick="clearExerciseHistory()" class="hidden text-[11px] text-slate-400 hover:text-red-500 underline">清除記憶</button>
+                        </div>
+                        <select id="workoutHistorySelect" onchange="onSelectExerciseHistory(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                            <option value="">-- 選擇過往或常見運動 --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">運動項目（可手動輸入新項目）*</label>
+                        <input type="text" id="workoutTypeInput" placeholder="例如：超慢跑、重訓、快走、羽球..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">時長 (分鐘)</label>
+                        <input type="number" inputmode="numeric" id="workoutDuration" value="30" min="0" step="5" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">步數 (步)</label>
+                        <input type="number" inputmode="numeric" id="workoutSteps" value="0" min="0" step="100" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">距離 (km，選填)</label>
+                        <input type="number" inputmode="decimal" id="workoutDistance" value="" placeholder="例如 3.5" min="0" step="0.1" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">運動強度</label>
+                        <select id="workoutIntensity" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                            <option value="輕鬆">輕鬆</option>
+                            <option value="中等" selected>中等</option>
+                            <option value="高強度">高強度</option>
+                        </select>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="block text-xs text-orange-700 font-medium mb-1">消耗熱量 (kcal)</label>
+                        <input type="number" inputmode="numeric" id="workoutCalories" value="180" min="0" step="10" class="w-full px-2.5 py-2 border border-orange-300 rounded-lg text-sm font-semibold text-orange-700 bg-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs text-slate-600 mb-1">備註（選填）</label>
+                        <input type="text" id="workoutRemark" placeholder="例如：配速 6:30、深蹲 4 組、心跳約 135..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    </div>
+                    <div class="flex flex-wrap sm:flex-nowrap gap-2 justify-end">
+                        <button type="button" id="aiEstimateWorkoutBtn" onclick="estimateNewWorkoutWithAI()" class="flex-1 sm:flex-none bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold px-3.5 py-2 rounded-lg text-xs sm:text-sm transition whitespace-nowrap">
+                            ✨ AI 估算熱量
+                        </button>
+                        <button type="button" onclick="addWorkoutRecord()" class="flex-1 sm:flex-none bg-orange-600 hover:bg-orange-700 text-white font-semibold px-4 py-2 rounded-lg text-xs sm:text-sm transition shadow-sm whitespace-nowrap">
+                            ＋ 新增運動
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workout List Header & View Filter -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-xs font-semibold text-slate-600">運動紀錄清單</span>
+                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                    <button type="button" id="workoutFilterDayBtn" onclick="setWorkoutViewMode('selectedDate')" class="px-2.5 py-1 rounded-md bg-white text-orange-700 font-semibold shadow-sm transition">僅看總覽當日</button>
+                    <button type="button" id="workoutFilterAllBtn" onclick="setWorkoutViewMode('all')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-800 transition">顯示全部日期</button>
+                </div>
+            </div>
+
+            <div id="workoutsContainer" class="space-y-2.5">
+                <p class="text-center text-slate-400 text-sm py-6">此日尚無運動紀錄，請於上方輸入並新增。</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Records List with Filter, Sort, Grouping & Inline Edit -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 mb-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div class="flex items-center gap-2.5">
-                    <h2 class="text-lg font-bold text-slate-800">3. 飲食紀錄清單與微調</h2>
+                    <h2 class="text-lg font-bold text-slate-800">4. 飲食紀錄清單與微調</h2>
                     <span class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
                         顯示 <span id="visibleCount">0</span> / <span id="recordCount">0</span> 筆
                     </span>
@@ -562,6 +720,32 @@
                         </div>
                     </div>
                 </div>
+
+                <hr class="border-slate-200">
+
+                <!-- Workout Goals -->
+                <div class="space-y-2">
+                    <h4 class="font-bold text-sm text-slate-800">🏃 每日運動達標目標與身體參數</h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-orange-600 mb-1">每日運動消耗 (kcal)</label>
+                            <input type="number" id="settingGoalBurnCalories" value="300" min="0" step="50" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-indigo-600 mb-1">每日運動時長 (分鐘)</label>
+                            <input type="number" id="settingGoalExerciseMinutes" value="30" min="0" step="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-teal-600 mb-1">每日步數目標 (步)</label>
+                            <input type="number" id="settingGoalSteps" value="8000" min="0" step="500" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">參考體重 (kg，供 AI 估算)</label>
+                            <input type="number" id="settingUserWeightKg" value="65" min="25" max="250" step="0.5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-slate-400 focus:outline-none">
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400">💡 只要「消耗熱量」或「運動時長」或「步數」三項都達到目標即顯示完全達標；將任一目標設為 0 則該項不列入檢查。</p>
+                </div>
             </div>
             <div class="bg-slate-50 px-6 py-3.5 flex items-center justify-between gap-2 border-t border-slate-200">
                 <button type="button" onclick="resetDefaultGoals()" class="text-xs text-slate-500 hover:text-slate-700 underline">恢復預設值</button>
@@ -635,13 +819,18 @@
         const SETTINGS_KEY = 'daily_diet_tracker_settings_v2';
         const FALLBACK_RECORDS_KEY = 'daily_diet_tracker_records_fallback_v2';
         const FALLBACK_STATUS_KEY = 'daily_diet_tracker_status_fallback_v2';
+        const FALLBACK_WORKOUTS_KEY = 'daily_diet_tracker_workouts_fallback_v2';
 
+        const DEFAULT_EXERCISE_SUGGESTIONS = ['快走', '超慢跑', '慢跑', '重量訓練', '騎腳踏車', '游泳', '瑜珈／伸展', '跳繩', '羽球'];
         const MEAL_ORDER = { '早餐': 1, '午餐': 2, '晚餐': 3, '點心／其他': 4 };
         const WEEKDAY_ZH = ['日', '一', '二', '三', '四', '五', '六'];
         const WEEKDAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
         let records = [];
+        let workouts = [];
         let dailyStatusMap = {};
+        let workoutViewMode = 'selectedDate';
+        let analyzingWorkoutIds = new Set();
         let settings = {
             apiKey: '',
             model: 'gemini-2.5-flash',
@@ -651,7 +840,12 @@
             goalFat: 60,
             goalCarbs: 220,
             goalWater: 2500,
-            goalPoop: 1
+            goalPoop: 1,
+            goalBurnCalories: 300,
+            goalExerciseMinutes: 30,
+            goalSteps: 8000,
+            userWeightKg: 65,
+            exerciseHistory: []
         };
 
         let analyzingIds = new Set();
@@ -761,7 +955,7 @@
             db: null,
             useFallback: false,
             dbName: 'DailyDietTrackerDB',
-            version: 1,
+            version: 2,
 
             async init() {
                 if (!window.indexedDB) {
@@ -778,6 +972,9 @@
                             }
                             if (!db.objectStoreNames.contains('dailyStatus')) {
                                 db.createObjectStore('dailyStatus', { keyPath: 'date' });
+                            }
+                            if (!db.objectStoreNames.contains('workouts')) {
+                                db.createObjectStore('workouts', { keyPath: 'id' });
                             }
                         };
                         req.onsuccess = (e) => {
@@ -800,9 +997,14 @@
                     try {
                         const r = JSON.parse(localStorage.getItem(FALLBACK_RECORDS_KEY) || '[]');
                         const s = JSON.parse(localStorage.getItem(FALLBACK_STATUS_KEY) || '{}');
-                        return { records: Array.isArray(r) ? r : [], dailyStatusMap: s || {} };
+                        const w = JSON.parse(localStorage.getItem(FALLBACK_WORKOUTS_KEY) || '[]');
+                        return {
+                            records: Array.isArray(r) ? r : [],
+                            dailyStatusMap: s || {},
+                            workouts: Array.isArray(w) ? w : []
+                        };
                     } catch {
-                        return { records: [], dailyStatusMap: {} };
+                        return { records: [], dailyStatusMap: {}, workouts: [] };
                     }
                 }
 
@@ -820,11 +1022,48 @@
                     req.onerror = () => resolve([]);
                 });
 
+                const loadedWorkouts = await new Promise((resolve) => {
+                    if (!this.db.objectStoreNames.contains('workouts')) {
+                        resolve([]);
+                        return;
+                    }
+                    const tx = this.db.transaction('workouts', 'readonly');
+                    const req = tx.objectStore('workouts').getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => resolve([]);
+                });
+
                 const map = {};
                 loadedStatuses.forEach(item => {
                     map[item.date] = { water: Number(item.water) || 0, poop: Number(item.poop) || 0 };
                 });
-                return { records: loadedRecords, dailyStatusMap: map };
+                return { records: loadedRecords, dailyStatusMap: map, workouts: loadedWorkouts };
+            },
+
+            async saveWorkout(workout) {
+                if (this.useFallback || !this.db) {
+                    this._saveFallback();
+                    return;
+                }
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction('workouts', 'readwrite');
+                    tx.objectStore('workouts').put(workout);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = (e) => reject(e);
+                });
+            },
+
+            async deleteWorkout(id) {
+                if (this.useFallback || !this.db) {
+                    this._saveFallback();
+                    return;
+                }
+                return new Promise((resolve) => {
+                    const tx = this.db.transaction('workouts', 'readwrite');
+                    tx.objectStore('workouts').delete(id);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                });
             },
 
             async saveRecord(record) {
@@ -883,32 +1122,37 @@
                 if (this.useFallback || !this.db) {
                     localStorage.removeItem(FALLBACK_RECORDS_KEY);
                     localStorage.removeItem(FALLBACK_STATUS_KEY);
+                    localStorage.removeItem(FALLBACK_WORKOUTS_KEY);
                     return;
                 }
                 return new Promise((resolve) => {
-                    const tx = this.db.transaction(['records', 'dailyStatus'], 'readwrite');
+                    const tx = this.db.transaction(['records', 'dailyStatus', 'workouts'], 'readwrite');
                     tx.objectStore('records').clear();
                     tx.objectStore('dailyStatus').clear();
+                    tx.objectStore('workouts').clear();
                     tx.oncomplete = () => resolve();
                     tx.onerror = () => resolve();
                 });
             },
 
-            async replaceAll(newRecords, newStatusMap) {
+            async replaceAll(newRecords, newStatusMap, newWorkouts = []) {
                 if (this.useFallback || !this.db) {
                     this._saveFallback();
                     return;
                 }
                 return new Promise((resolve, reject) => {
-                    const tx = this.db.transaction(['records', 'dailyStatus'], 'readwrite');
+                    const tx = this.db.transaction(['records', 'dailyStatus', 'workouts'], 'readwrite');
                     const rStore = tx.objectStore('records');
                     const sStore = tx.objectStore('dailyStatus');
+                    const wStore = tx.objectStore('workouts');
                     rStore.clear();
                     sStore.clear();
+                    wStore.clear();
                     newRecords.forEach(r => rStore.put(r));
                     Object.entries(newStatusMap).forEach(([date, st]) => {
                         sStore.put({ date, water: Number(st.water) || 0, poop: Number(st.poop) || 0 });
                     });
+                    newWorkouts.forEach(w => wStore.put(w));
                     tx.oncomplete = () => resolve();
                     tx.onerror = (e) => reject(e);
                 });
@@ -918,6 +1162,7 @@
                 try {
                     localStorage.setItem(FALLBACK_RECORDS_KEY, JSON.stringify(records));
                     localStorage.setItem(FALLBACK_STATUS_KEY, JSON.stringify(dailyStatusMap));
+                    localStorage.setItem(FALLBACK_WORKOUTS_KEY, JSON.stringify(workouts));
                 } catch (err) {
                     showToast('瀏覽器儲存空間不足，建議匯出 JSON 備份或刪除舊照片', 'warning');
                 }
@@ -1052,6 +1297,10 @@
             document.getElementById('settingGoalCarbs').value = 220;
             document.getElementById('settingGoalWater').value = 2500;
             document.getElementById('settingGoalPoop').value = 1;
+            document.getElementById('settingGoalBurnCalories').value = 300;
+            document.getElementById('settingGoalExerciseMinutes').value = 30;
+            document.getElementById('settingGoalSteps').value = 8000;
+            document.getElementById('settingUserWeightKg').value = 65;
             updateMacroCalcHint();
         }
 
@@ -1062,6 +1311,10 @@
             document.getElementById('settingGoalCarbs').value = settings.goalCarbs || 220;
             document.getElementById('settingGoalWater').value = settings.goalWater || 2500;
             document.getElementById('settingGoalPoop').value = settings.goalPoop || 1;
+            document.getElementById('settingGoalBurnCalories').value = settings.goalBurnCalories ?? 300;
+            document.getElementById('settingGoalExerciseMinutes').value = settings.goalExerciseMinutes ?? 30;
+            document.getElementById('settingGoalSteps').value = settings.goalSteps ?? 8000;
+            document.getElementById('settingUserWeightKg').value = settings.userWeightKg || 65;
             updateMacroCalcHint();
             document.getElementById('goalSettingsModal').classList.remove('hidden');
         }
@@ -1077,10 +1330,14 @@
             settings.goalCarbs = Math.max(10, Number(document.getElementById('settingGoalCarbs').value) || 220);
             settings.goalWater = Math.max(500, Number(document.getElementById('settingGoalWater').value) || 2500);
             settings.goalPoop = Math.max(1, Number(document.getElementById('settingGoalPoop').value) || 1);
+            settings.goalBurnCalories = Math.max(0, Number(document.getElementById('settingGoalBurnCalories').value) || 0);
+            settings.goalExerciseMinutes = Math.max(0, Number(document.getElementById('settingGoalExerciseMinutes').value) || 0);
+            settings.goalSteps = Math.max(0, Number(document.getElementById('settingGoalSteps').value) || 0);
+            settings.userWeightKg = Math.max(25, Number(document.getElementById('settingUserWeightKg').value) || 65);
             persistSettings();
             closeGoalSettingsModal();
             renderDashboard();
-            showToast('每日營養與狀態目標已更新！', 'success');
+            showToast('每日營養、狀態與運動目標已更新！', 'success');
         }
 
         // ============================================================
@@ -1364,22 +1621,475 @@
         }
 
         // ============================================================
+        // 7b. Gemini AI Workout Burn Analysis & Workout Management
+        // ============================================================
+        async function callGeminiWorkoutAnalysis({ exerciseType, durationMin, steps, distanceKm, intensity, remark }) {
+            const apiKey = (settings.apiKey || '').trim();
+            if (!apiKey) {
+                throw new Error('NO_API_KEY');
+            }
+
+            const model = settings.model || 'gemini-2.5-flash';
+            const weight = Number(settings.userWeightKg) || 65;
+
+            const prompt = `你是一位專業的台灣運動生理與體適能教練。請根據以下使用者的運動紀錄，使用科學的 METs 與步數/距離模型，估算這次運動的消耗熱量（大卡 kcal）。
+使用者參考體重：${weight} kg
+運動項目：${exerciseType}
+運動時長：${durationMin || 0} 分鐘
+步數：${steps || 0} 步
+距離：${distanceKm ? distanceKm + ' 公里' : '未提供'}
+運動強度：${intensity || '中等'}
+備註：${remark || '無'}
+
+請嚴格只回傳一個 JSON 物件：
+{
+  "caloriesBurned": 整數（預估消耗熱量 kcal）,
+  "remark": "簡潔估算說明與運動建議（15~45字繁體中文，可簡述採用的 MET 值或強度依據）"
+}`;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        temperature: 0.2,
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: 'OBJECT',
+                            properties: {
+                                caloriesBurned: { type: 'NUMBER' },
+                                remark: { type: 'STRING' }
+                            },
+                            required: ['caloriesBurned', 'remark']
+                        }
+                    }
+                })
+            });
+
+            const data = await resp.json();
+            if (!resp.ok) {
+                throw new Error(data?.error?.message || `Gemini API 錯誤 (HTTP ${resp.status})`);
+            }
+
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) {
+                throw new Error('AI 未回傳有效結果，請稍後再試');
+            }
+
+            const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+            const parsed = JSON.parse(cleaned);
+            return {
+                caloriesBurned: Math.max(0, Math.round(Number(parsed.caloriesBurned) || 0)),
+                remark: String(parsed.remark || 'Gemini AI 估算消耗熱量').trim()
+            };
+        }
+
+        function getAllPastExerciseTypes() {
+            const set = new Set();
+            const saved = Array.isArray(settings.exerciseHistory) ? settings.exerciseHistory : [];
+            saved.forEach(item => {
+                const name = String(item || '').trim();
+                if (name) set.add(name);
+            });
+            workouts.forEach(w => {
+                const name = String(w.exerciseType || '').trim();
+                if (name) set.add(name);
+            });
+            return Array.from(set);
+        }
+
+        function rememberExerciseType(name) {
+            const clean = String(name || '').trim();
+            if (!clean) return;
+            const list = Array.isArray(settings.exerciseHistory) ? settings.exerciseHistory.filter(x => x !== clean) : [];
+            list.unshift(clean);
+            settings.exerciseHistory = list.slice(0, 50);
+            persistSettings();
+            renderExerciseHistoryDropdown();
+        }
+
+        function clearExerciseHistory() {
+            if (!confirm('確定要清除「過往運動項目」的下拉記憶嗎？（不會刪除已記錄的運動資料）')) return;
+            settings.exerciseHistory = [];
+            persistSettings();
+            renderExerciseHistoryDropdown();
+            showToast('已清除過往運動下拉記憶', 'info');
+        }
+
+        function renderExerciseHistoryDropdown() {
+            const sel = document.getElementById('workoutHistorySelect');
+            const clearBtn = document.getElementById('clearExerciseHistoryBtn');
+            if (!sel) return;
+
+            const pastList = getAllPastExerciseTypes();
+            if (clearBtn) {
+                const hasStored = Array.isArray(settings.exerciseHistory) && settings.exerciseHistory.length > 0;
+                clearBtn.classList.toggle('hidden', !hasStored);
+            }
+
+            sel.innerHTML = '<option value="">-- 選擇過往或常見運動 --</option>';
+
+            if (pastList.length > 0) {
+                const pastGroup = document.createElement('optgroup');
+                pastGroup.label = '⭐ 過往輸入過的運動（自動記憶）';
+                pastList.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    pastGroup.appendChild(opt);
+                });
+                sel.appendChild(pastGroup);
+            }
+
+            const remainingDefaults = DEFAULT_EXERCISE_SUGGESTIONS.filter(d => !pastList.includes(d));
+            if (remainingDefaults.length > 0) {
+                const defGroup = document.createElement('optgroup');
+                defGroup.label = '🏃 常見運動範本';
+                remainingDefaults.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    defGroup.appendChild(opt);
+                });
+                sel.appendChild(defGroup);
+            }
+        }
+
+        function onSelectExerciseHistory(val) {
+            if (!val) return;
+            document.getElementById('workoutTypeInput').value = val;
+            // Prefill last used duration/intensity for this exercise if available
+            const recent = [...workouts]
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+                .find(w => w.exerciseType === val);
+            if (recent) {
+                if (recent.durationMin) document.getElementById('workoutDuration').value = recent.durationMin;
+                if (recent.intensity) document.getElementById('workoutIntensity').value = recent.intensity;
+                if (recent.caloriesBurned) document.getElementById('workoutCalories').value = recent.caloriesBurned;
+            }
+        }
+
+        function syncDateFromWorkout(dateStr) {
+            if (!dateStr) return;
+            document.getElementById('dashboardDate').value = dateStr;
+            document.getElementById('statusDate').value = dateStr;
+            document.getElementById('recordDate').value = dateStr;
+            loadStatusInputsForDate(dateStr);
+            renderDashboard();
+            renderWorkouts();
+        }
+
+        async function estimateNewWorkoutWithAI() {
+            const exerciseType = document.getElementById('workoutTypeInput').value.trim();
+            const durationMin = Math.max(0, Number(document.getElementById('workoutDuration').value) || 0);
+            const steps = Math.max(0, Number(document.getElementById('workoutSteps').value) || 0);
+            const distanceRaw = document.getElementById('workoutDistance').value;
+            const distanceKm = distanceRaw === '' ? 0 : Math.max(0, Number(distanceRaw) || 0);
+            const intensity = document.getElementById('workoutIntensity').value;
+            const remark = document.getElementById('workoutRemark').value.trim();
+
+            if (!exerciseType) {
+                showToast('請先輸入或選擇運動項目', 'warning');
+                document.getElementById('workoutTypeInput').focus();
+                return;
+            }
+            if (durationMin === 0 && steps === 0 && distanceKm === 0) {
+                showToast('請至少填寫時長、步數或距離其中一項', 'warning');
+                return;
+            }
+            if (!settings.apiKey || !settings.apiKey.trim()) {
+                showToast('請先設定 Gemini API Key 才能使用 AI 估算', 'warning');
+                openAiSettingsModal();
+                return;
+            }
+
+            const btn = document.getElementById('aiEstimateWorkoutBtn');
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳ AI 估算中...';
+
+            try {
+                const res = await callGeminiWorkoutAnalysis({
+                    exerciseType, durationMin, steps, distanceKm, intensity, remark
+                });
+                document.getElementById('workoutCalories').value = res.caloriesBurned;
+                document.getElementById('workoutRemark').value = res.remark;
+                showToast(`AI 估算完成：約消耗 ${res.caloriesBurned} kcal`, 'success');
+            } catch (err) {
+                if (err.message === 'NO_API_KEY') {
+                    openAiSettingsModal();
+                } else {
+                    showToast(`AI 估算失敗：${err.message}`, 'error', 5000);
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        async function addWorkoutRecord() {
+            const dateVal = document.getElementById('workoutDate').value || getLocalTodayStr();
+            const exerciseType = document.getElementById('workoutTypeInput').value.trim();
+            const durationMin = Math.max(0, Number(document.getElementById('workoutDuration').value) || 0);
+            const steps = Math.max(0, Math.round(Number(document.getElementById('workoutSteps').value) || 0));
+            const distanceRaw = document.getElementById('workoutDistance').value;
+            const distanceKm = distanceRaw === '' ? 0 : Math.max(0, Math.round((Number(distanceRaw) || 0) * 100) / 100);
+            const intensity = document.getElementById('workoutIntensity').value || '中等';
+            const caloriesBurned = Math.max(0, Math.round(Number(document.getElementById('workoutCalories').value) || 0));
+            const remark = document.getElementById('workoutRemark').value.trim();
+
+            if (!exerciseType) {
+                showToast('請輸入或選擇運動項目名稱', 'warning');
+                document.getElementById('workoutTypeInput').focus();
+                return;
+            }
+
+            const newWorkout = {
+                id: generateId(),
+                rawDate: dateVal,
+                exerciseType,
+                durationMin,
+                steps,
+                distanceKm,
+                intensity,
+                caloriesBurned,
+                remark: remark || `${intensity}強度 ${exerciseType}`,
+                aiAnalyzed: false,
+                createdAt: Date.now()
+            };
+
+            workouts.push(newWorkout);
+            await StorageDB.saveWorkout(newWorkout);
+            rememberExerciseType(exerciseType);
+
+            // Reset partial inputs
+            document.getElementById('workoutSteps').value = 0;
+            document.getElementById('workoutDistance').value = '';
+            document.getElementById('workoutRemark').value = '';
+            document.getElementById('workoutHistorySelect').value = '';
+
+            renderWorkouts();
+            renderRecords();
+            renderDashboard();
+
+            const statusCheck = evaluateDailyWorkoutGoal(dateVal);
+            if (statusCheck.achieved && statusCheck.hasAnyGoal) {
+                showToast(`🎉 已新增「${exerciseType}」，今日運動目標已全部達標！`, 'success', 4000);
+            } else {
+                showToast(`已新增運動：${exerciseType}（消耗 ${caloriesBurned} kcal）`, 'success');
+            }
+        }
+
+        async function analyzeWorkoutWithAI(id) {
+            const item = workouts.find(w => w.id === id);
+            if (!item) return;
+            if (!settings.apiKey || !settings.apiKey.trim()) {
+                showToast('請先設定 Gemini API Key 才能使用 AI 分析', 'warning');
+                openAiSettingsModal();
+                return;
+            }
+            if (analyzingWorkoutIds.has(id)) return;
+
+            analyzingWorkoutIds.add(id);
+            renderWorkouts();
+
+            try {
+                const res = await callGeminiWorkoutAnalysis(item);
+                item.caloriesBurned = res.caloriesBurned;
+                item.remark = res.remark;
+                item.aiAnalyzed = true;
+                await StorageDB.saveWorkout(item);
+                showToast(`AI 分析完成：${item.exerciseType} 約消耗 ${res.caloriesBurned} kcal`, 'success');
+            } catch (err) {
+                if (err.message === 'NO_API_KEY') {
+                    openAiSettingsModal();
+                } else {
+                    showToast(`AI 分析失敗：${err.message}`, 'error', 5000);
+                }
+            } finally {
+                analyzingWorkoutIds.delete(id);
+                renderWorkouts();
+                renderDashboard();
+            }
+        }
+
+        async function updateWorkoutField(id, field, val) {
+            const item = workouts.find(w => w.id === id);
+            if (!item) return;
+            item[field] = val;
+            await StorageDB.saveWorkout(item);
+            if (field === 'exerciseType') rememberExerciseType(val);
+            renderDashboard();
+            if (field === 'rawDate' || field === 'caloriesBurned' || field === 'durationMin' || field === 'steps') {
+                renderWorkouts();
+            }
+        }
+
+        async function deleteWorkoutRecord(id) {
+            if (!confirm('確定要刪除這筆運動紀錄嗎？')) return;
+            workouts = workouts.filter(w => w.id !== id);
+            await StorageDB.deleteWorkout(id);
+            renderWorkouts();
+            renderRecords();
+            renderDashboard();
+            showToast('已刪除該筆運動紀錄', 'info');
+        }
+
+        function setWorkoutViewMode(mode) {
+            workoutViewMode = mode;
+            const dayBtn = document.getElementById('workoutFilterDayBtn');
+            const allBtn = document.getElementById('workoutFilterAllBtn');
+            if (mode === 'selectedDate') {
+                dayBtn.className = 'px-2.5 py-1 rounded-md bg-white text-orange-700 font-semibold shadow-sm transition';
+                allBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-800 transition';
+            } else {
+                allBtn.className = 'px-2.5 py-1 rounded-md bg-white text-orange-700 font-semibold shadow-sm transition';
+                dayBtn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-800 transition';
+            }
+            renderWorkouts();
+        }
+
+        function evaluateDailyWorkoutGoal(dateStr) {
+            const dayWorkouts = workouts.filter(w => w.rawDate === dateStr);
+            const totalBurn = Math.round(dayWorkouts.reduce((s, w) => s + (Number(w.caloriesBurned) || 0), 0));
+            const totalMin = Math.round(dayWorkouts.reduce((s, w) => s + (Number(w.durationMin) || 0), 0));
+            const totalSteps = Math.round(dayWorkouts.reduce((s, w) => s + (Number(w.steps) || 0), 0));
+
+            const goalBurn = Math.max(0, Number(settings.goalBurnCalories) || 0);
+            const goalMin = Math.max(0, Number(settings.goalExerciseMinutes) || 0);
+            const goalSteps = Math.max(0, Number(settings.goalSteps) || 0);
+
+            const missing = [];
+            let activeGoals = 0;
+            let metGoals = 0;
+
+            if (goalBurn > 0) {
+                activeGoals++;
+                if (totalBurn >= goalBurn) metGoals++;
+                else missing.push(`消耗還差 ${goalBurn - totalBurn} kcal`);
+            }
+            if (goalMin > 0) {
+                activeGoals++;
+                if (totalMin >= goalMin) metGoals++;
+                else missing.push(`時長還差 ${goalMin - totalMin} 分鐘`);
+            }
+            if (goalSteps > 0) {
+                activeGoals++;
+                if (totalSteps >= goalSteps) metGoals++;
+                else missing.push(`步數還差 ${(goalSteps - totalSteps).toLocaleString()} 步`);
+            }
+
+            return {
+                count: dayWorkouts.length,
+                totalBurn,
+                totalMin,
+                totalSteps,
+                goalBurn,
+                goalMin,
+                goalSteps,
+                hasAnyGoal: activeGoals > 0,
+                achieved: activeGoals > 0 && metGoals === activeGoals,
+                partial: activeGoals > 0 && metGoals > 0 && metGoals < activeGoals,
+                missing
+            };
+        }
+
+        function renderWorkouts() {
+            const container = document.getElementById('workoutsContainer');
+            const totalEl = document.getElementById('workoutTotalCount');
+            if (!container) return;
+
+            if (totalEl) totalEl.textContent = workouts.length;
+
+            const currentDashDate = document.getElementById('dashboardDate').value || getLocalTodayStr();
+            let list = workoutViewMode === 'selectedDate'
+                ? workouts.filter(w => w.rawDate === currentDashDate)
+                : [...workouts];
+
+            list.sort((a, b) => {
+                if (a.rawDate !== b.rawDate) return b.rawDate.localeCompare(a.rawDate);
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+            if (list.length === 0) {
+                container.innerHTML = `<p class="text-center text-slate-400 text-sm py-6">${workoutViewMode === 'selectedDate' ? `${escapeHtml(currentDashDate)} 尚無運動紀錄，請於上方輸入並新增。` : '尚無任何運動紀錄。'}</p>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            list.forEach(w => {
+                const safeId = escapeHtml(w.id);
+                const isAnalyzing = analyzingWorkoutIds.has(w.id);
+                const card = document.createElement('div');
+                card.className = 'border border-orange-200/80 bg-orange-50/30 rounded-xl p-3.5 space-y-2.5';
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" value="${escapeHtml(w.rawDate)}" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="updateWorkoutField('${safeId}', 'rawDate', this.value)" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white cursor-pointer">
+                            <input type="text" value="${escapeHtml(w.exerciseType)}" onchange="updateWorkoutField('${safeId}', 'exerciseType', this.value)" class="px-2.5 py-1 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white w-36 sm:w-44">
+                            <select onchange="updateWorkoutField('${safeId}', 'intensity', this.value)" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white">
+                                <option value="輕鬆" ${w.intensity === '輕鬆' ? 'selected' : ''}>輕鬆</option>
+                                <option value="中等" ${w.intensity === '中等' ? 'selected' : ''}>中等</option>
+                                <option value="高強度" ${w.intensity === '高強度' ? 'selected' : ''}>高強度</option>
+                            </select>
+                            ${w.aiAnalyzed ? '<span class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-medium">✨ AI 估算</span>' : ''}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="analyzeWorkoutWithAI('${safeId}')" ${isAnalyzing ? 'disabled' : ''} class="text-xs px-2.5 py-1 rounded-lg font-medium transition ${isAnalyzing ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'}">
+                                ${isAnalyzing ? '⏳ 估算中...' : '✨ AI 重算熱量'}
+                            </button>
+                            <button type="button" onclick="deleteWorkoutRecord('${safeId}')" class="text-xs text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg font-medium transition">刪除</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <label class="block">
+                            <span class="text-indigo-600">時長 (分鐘)</span>
+                            <input type="number" inputmode="numeric" min="0" value="${Number(w.durationMin) || 0}" onchange="updateWorkoutField('${safeId}', 'durationMin', Math.max(0, Number(this.value) || 0))" class="mt-0.5 w-full px-2 py-1 border border-slate-300 rounded-lg text-sm bg-white">
+                        </label>
+                        <label class="block">
+                            <span class="text-teal-600">步數 (步)</span>
+                            <input type="number" inputmode="numeric" min="0" value="${Number(w.steps) || 0}" onchange="updateWorkoutField('${safeId}', 'steps', Math.max(0, Math.round(Number(this.value) || 0)))" class="mt-0.5 w-full px-2 py-1 border border-slate-300 rounded-lg text-sm bg-white">
+                        </label>
+                        <label class="block">
+                            <span class="text-slate-500">距離 (km)</span>
+                            <input type="number" inputmode="decimal" min="0" step="0.1" value="${w.distanceKm ? Number(w.distanceKm) : ''}" placeholder="-" onchange="updateWorkoutField('${safeId}', 'distanceKm', Math.max(0, Number(this.value) || 0))" class="mt-0.5 w-full px-2 py-1 border border-slate-300 rounded-lg text-sm bg-white">
+                        </label>
+                        <label class="block">
+                            <span class="text-orange-600 font-semibold">消耗 (kcal)</span>
+                            <input type="number" inputmode="numeric" min="0" value="${Number(w.caloriesBurned) || 0}" onchange="updateWorkoutField('${safeId}', 'caloriesBurned', Math.max(0, Math.round(Number(this.value) || 0)))" class="mt-0.5 w-full px-2 py-1 border border-orange-300 rounded-lg text-sm font-bold text-orange-700 bg-white">
+                        </label>
+                    </div>
+                    <input type="text" value="${escapeHtml(w.remark || '')}" onchange="updateWorkoutField('${safeId}', 'remark', this.value)" placeholder="運動備註或 AI 分析說明..." class="w-full px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs text-slate-600 focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // ============================================================
         // 8. Daily Status & Dashboard Sync
         // ============================================================
         function onDashboardDateChange(dateStr) {
             if (!dateStr) return;
             document.getElementById('statusDate').value = dateStr;
             document.getElementById('recordDate').value = dateStr;
+            const wd = document.getElementById('workoutDate');
+            if (wd) wd.value = dateStr;
             loadStatusInputsForDate(dateStr);
             renderDashboard();
+            renderWorkouts();
         }
 
         function syncDateFromRecord(dateStr) {
             if (!dateStr) return;
             document.getElementById('dashboardDate').value = dateStr;
             document.getElementById('statusDate').value = dateStr;
+            const wd = document.getElementById('workoutDate');
+            if (wd) wd.value = dateStr;
             loadStatusInputsForDate(dateStr);
             renderDashboard();
+            renderWorkouts();
         }
 
         function shiftDashboardDate(delta) {
@@ -1580,6 +2290,59 @@
                 savedBadge.textContent = '未設定';
                 savedBadge.className = 'text-[11px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-500';
             }
+
+            // Daily Workout & Goal Achievement Banner
+            const wEval = evaluateDailyWorkoutGoal(date);
+            const netCal = totalCal - wEval.totalBurn;
+
+            document.getElementById('dashNetCalVal').textContent = netCal.toLocaleString();
+            document.getElementById('dashNetInVal').textContent = totalCal.toLocaleString();
+            document.getElementById('dashNetBurnVal').textContent = wEval.totalBurn.toLocaleString();
+
+            document.getElementById('dashWorkoutCount').textContent = `${wEval.count} 筆`;
+            document.getElementById('dashBurnVal').textContent = wEval.totalBurn.toLocaleString();
+            document.getElementById('dashBurnGoalText').textContent = wEval.goalBurn > 0 ? `目標 ${wEval.goalBurn} kcal` : '未設目標';
+            document.getElementById('dashBurnBar').style.width = wEval.goalBurn > 0 ? `${Math.min(100, Math.round((wEval.totalBurn / wEval.goalBurn) * 100))}%` : (wEval.totalBurn > 0 ? '100%' : '0%');
+
+            document.getElementById('dashMinVal').textContent = wEval.totalMin.toLocaleString();
+            document.getElementById('dashMinGoalText').textContent = wEval.goalMin > 0 ? `目標 ${wEval.goalMin} 分鐘` : '未設目標';
+            document.getElementById('dashMinBar').style.width = wEval.goalMin > 0 ? `${Math.min(100, Math.round((wEval.totalMin / wEval.goalMin) * 100))}%` : (wEval.totalMin > 0 ? '100%' : '0%');
+
+            document.getElementById('dashStepsVal').textContent = wEval.totalSteps.toLocaleString();
+            document.getElementById('dashStepsGoalText').textContent = wEval.goalSteps > 0 ? `目標 ${wEval.goalSteps.toLocaleString()} 步` : '未設目標';
+            document.getElementById('dashStepsBar').style.width = wEval.goalSteps > 0 ? `${Math.min(100, Math.round((wEval.totalSteps / wEval.goalSteps) * 100))}%` : (wEval.totalSteps > 0 ? '100%' : '0%');
+
+            const wCard = document.getElementById('dashWorkoutCard');
+            const wBadge = document.getElementById('dashWorkoutBadge');
+            const wReminder = document.getElementById('dashWorkoutReminder');
+
+            if (!wEval.hasAnyGoal) {
+                wCard.className = 'mt-3.5 rounded-xl p-4 border border-slate-200 bg-slate-50/80';
+                wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600';
+                wBadge.textContent = '未設運動目標';
+                wReminder.className = 'mt-2.5 text-xs text-slate-500 font-medium';
+                wReminder.textContent = '可點右上角「🎯 目標設定」開啟每日運動消耗、時長與步數目標。';
+            } else if (wEval.achieved) {
+                wCard.className = 'mt-3.5 rounded-xl p-4 border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-emerald-50/40';
+                wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-sm';
+                wBadge.textContent = '🎉 今日運動已達標';
+                wReminder.className = 'mt-2.5 text-xs text-emerald-700 font-semibold';
+                wReminder.textContent = `🎉 太棒了！${date} 已完成所有設定的運動目標（消耗 ${wEval.totalBurn} kcal · ${wEval.totalMin} 分鐘 · ${wEval.totalSteps.toLocaleString()} 步）！`;
+            } else if (wEval.partial) {
+                wCard.className = 'mt-3.5 rounded-xl p-4 border border-amber-300 bg-gradient-to-r from-amber-50/80 via-orange-50/40 to-emerald-50/40';
+                wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500 text-white';
+                wBadge.textContent = '🔥 部分達標，加油！';
+                wReminder.className = 'mt-2.5 text-xs text-amber-800 font-medium';
+                wReminder.textContent = `💪 已達成部分目標！距離全數達標：${wEval.missing.join('、')}。`;
+            } else {
+                wCard.className = 'mt-3.5 rounded-xl p-4 border border-orange-200/80 bg-gradient-to-r from-orange-50/70 via-amber-50/40 to-slate-50';
+                wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800';
+                wBadge.textContent = '⏳ 尚未達標';
+                wReminder.className = 'mt-2.5 text-xs text-orange-800 font-medium';
+                wReminder.textContent = wEval.count === 0
+                    ? `💪 ${date} 尚未記錄運動（目標：${wEval.missing.join('、')}），記得動一動！`
+                    : `💪 繼續努力！距離今日達標：${wEval.missing.join('、')}。`;
+            }
         }
 
         // ============================================================
@@ -1660,11 +2423,16 @@
                 monthSelect.appendChild(opt);
             }
 
-            // Build fast lookup for meal calories per day
+            // Build fast lookup for meal calories & workouts per day
             const mealCalByDate = {};
             records.forEach(r => {
                 if (!r.rawDate) return;
                 mealCalByDate[r.rawDate] = (mealCalByDate[r.rawDate] || 0) + (Number(r.calories) || 0);
+            });
+            const workoutBurnByDate = {};
+            workouts.forEach(w => {
+                if (!w.rawDate) return;
+                workoutBurnByDate[w.rawDate] = (workoutBurnByDate[w.rawDate] || 0) + (Number(w.caloriesBurned) || 0);
             });
 
             const selectedStr = document.getElementById('dashboardDate').value || getLocalTodayStr();
@@ -1686,10 +2454,12 @@
                 const isSelected = dateStr === selectedStr;
                 const isToday = dateStr === todayStr;
                 const hasMeal = mealCalByDate[dateStr] !== undefined;
+                const hasWorkout = workoutBurnByDate[dateStr] !== undefined;
                 const hasStatus = Boolean(dailyStatusMap[dateStr]);
 
                 const tips = [];
-                if (hasMeal) tips.push(`熱量 ${Math.round(mealCalByDate[dateStr])} kcal`);
+                if (hasMeal) tips.push(`攝取 ${Math.round(mealCalByDate[dateStr])} kcal`);
+                if (hasWorkout) tips.push(`運動消耗 ${Math.round(workoutBurnByDate[dateStr])} kcal`);
                 if (hasStatus) tips.push(`喝水 ${dailyStatusMap[dateStr].water}ml · 排便 ${dailyStatusMap[dateStr].poop}次`);
 
                 const btn = document.createElement('button');
@@ -1707,9 +2477,10 @@
                 }
                 btn.className = cls;
 
-                const dotsHtml = (hasMeal || hasStatus)
+                const dotsHtml = (hasMeal || hasWorkout || hasStatus)
                     ? `<span class="flex items-center gap-0.5 mt-0.5">
                         ${hasMeal ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-200' : 'bg-emerald-500'}"></span>` : ''}
+                        ${hasWorkout ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-orange-200' : 'bg-orange-500'}"></span>` : ''}
                         ${hasStatus ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-sky-200' : 'bg-sky-500'}"></span>` : ''}
                        </span>`
                     : '<span class="h-2"></span>';
@@ -1946,7 +2717,7 @@
             pendingCountEl.textContent = pendingCount;
             batchBtn.classList.toggle('hidden', pendingCount === 0);
 
-            const hasAnyData = records.length > 0 || Object.keys(dailyStatusMap).length > 0;
+            const hasAnyData = records.length > 0 || workouts.length > 0 || Object.keys(dailyStatusMap).length > 0;
             footer.classList.toggle('hidden', !hasAnyData);
 
             const filtered = getFilteredSortedRecords();
@@ -2109,11 +2880,13 @@
         }
 
         async function clearAll() {
-            if (!confirm('確定要清空「全部餐點與每日身體狀態」紀錄嗎？此動作無法復原（建議先匯出 JSON 備份）。')) return;
+            if (!confirm('確定要清空「全部餐點、運動與每日身體狀態」紀錄嗎？此動作無法復原（建議先匯出 JSON 備份）。')) return;
             records = [];
+            workouts = [];
             dailyStatusMap = {};
             await StorageDB.clearAll();
             renderDailyStatusBadges();
+            renderWorkouts();
             renderRecords();
             renderDashboard();
             showToast('已清空所有紀錄', 'info');
@@ -2140,7 +2913,7 @@
         function exportBackupJSON() {
             const payload = {
                 app: 'daily-diet-tracker',
-                version: 2,
+                version: 3,
                 exportedAt: new Date().toISOString(),
                 goals: {
                     goalCalories: settings.goalCalories,
@@ -2148,10 +2921,16 @@
                     goalFat: settings.goalFat,
                     goalCarbs: settings.goalCarbs,
                     goalWater: settings.goalWater,
-                    goalPoop: settings.goalPoop
+                    goalPoop: settings.goalPoop,
+                    goalBurnCalories: settings.goalBurnCalories,
+                    goalExerciseMinutes: settings.goalExerciseMinutes,
+                    goalSteps: settings.goalSteps,
+                    userWeightKg: settings.userWeightKg
                 },
+                exerciseHistory: settings.exerciseHistory || [],
                 dailyStatusMap,
-                records
+                records,
+                workouts
             };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
             const url = URL.createObjectURL(blob);
@@ -2163,7 +2942,7 @@
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 10000);
-            showToast(`已匯出 JSON 備份（${records.length} 筆餐點、${Object.keys(dailyStatusMap).length} 天狀態）`, 'success');
+            showToast(`已匯出 JSON 備份（${records.length} 筆餐點、${workouts.length} 筆運動、${Object.keys(dailyStatusMap).length} 天狀態）`, 'success');
         }
 
         function importBackupJSON(file) {
@@ -2174,15 +2953,16 @@
             reader.onload = async (e) => {
                 try {
                     const data = JSON.parse(e.target.result);
-                    if (!data || (!Array.isArray(data.records) && typeof data.dailyStatusMap !== 'object')) {
+                    if (!data || (!Array.isArray(data.records) && !Array.isArray(data.workouts) && typeof data.dailyStatusMap !== 'object')) {
                         throw new Error('備份檔案格式不正確');
                     }
 
                     const incomingRecords = Array.isArray(data.records) ? data.records : [];
+                    const incomingWorkouts = Array.isArray(data.workouts) ? data.workouts : [];
                     const incomingStatus = data.dailyStatusMap && typeof data.dailyStatusMap === 'object' ? data.dailyStatusMap : {};
 
                     const overwrite = confirm(
-                        `讀取到 ${incomingRecords.length} 筆餐點與 ${Object.keys(incomingStatus).length} 天身體狀態。\n\n` +
+                        `讀取到 ${incomingRecords.length} 筆餐點、${incomingWorkouts.length} 筆運動與 ${Object.keys(incomingStatus).length} 天身體狀態。\n\n` +
                         `按「確定」將與現有紀錄合併（相同 ID/日期會以備份檔覆蓋）；\n按「取消」則中止匯入。`
                     );
                     if (!overwrite) return;
@@ -2210,6 +2990,26 @@
                     });
                     records = Array.from(recMap.values());
 
+                    // Merge workouts by id
+                    const wMap = new Map(workouts.map(w => [w.id, w]));
+                    incomingWorkouts.forEach(w => {
+                        const normalized = {
+                            id: w.id || generateId(),
+                            rawDate: w.rawDate || getLocalTodayStr(),
+                            exerciseType: w.exerciseType || '運動',
+                            durationMin: Number(w.durationMin) || 0,
+                            steps: Number(w.steps) || 0,
+                            distanceKm: Number(w.distanceKm) || 0,
+                            intensity: w.intensity || '中等',
+                            caloriesBurned: Number(w.caloriesBurned) || 0,
+                            remark: w.remark || '',
+                            aiAnalyzed: Boolean(w.aiAnalyzed),
+                            createdAt: Number(w.createdAt) || Date.now()
+                        };
+                        wMap.set(normalized.id, normalized);
+                    });
+                    workouts = Array.from(wMap.values());
+
                     // Merge statuses
                     Object.entries(incomingStatus).forEach(([date, st]) => {
                         dailyStatusMap[date] = {
@@ -2218,18 +3018,29 @@
                         };
                     });
 
-                    if (data.goals) {
-                        if (data.goals.goalCalories) settings.goalCalories = Number(data.goals.goalCalories);
-                        if (data.goals.goalProtein) settings.goalProtein = Number(data.goals.goalProtein);
-                        if (data.goals.goalFat) settings.goalFat = Number(data.goals.goalFat);
-                        if (data.goals.goalCarbs) settings.goalCarbs = Number(data.goals.goalCarbs);
-                        if (data.goals.goalWater) settings.goalWater = Number(data.goals.goalWater);
-                        if (data.goals.goalPoop) settings.goalPoop = Number(data.goals.goalPoop);
-                        persistSettings();
+                    if (Array.isArray(data.exerciseHistory)) {
+                        const mergedHist = Array.from(new Set([...data.exerciseHistory, ...(settings.exerciseHistory || [])])).filter(Boolean);
+                        settings.exerciseHistory = mergedHist.slice(0, 50);
                     }
 
-                    await StorageDB.replaceAll(records, dailyStatusMap);
+                    if (data.goals) {
+                        if (data.goals.goalCalories !== undefined) settings.goalCalories = Number(data.goals.goalCalories);
+                        if (data.goals.goalProtein !== undefined) settings.goalProtein = Number(data.goals.goalProtein);
+                        if (data.goals.goalFat !== undefined) settings.goalFat = Number(data.goals.goalFat);
+                        if (data.goals.goalCarbs !== undefined) settings.goalCarbs = Number(data.goals.goalCarbs);
+                        if (data.goals.goalWater !== undefined) settings.goalWater = Number(data.goals.goalWater);
+                        if (data.goals.goalPoop !== undefined) settings.goalPoop = Number(data.goals.goalPoop);
+                        if (data.goals.goalBurnCalories !== undefined) settings.goalBurnCalories = Number(data.goals.goalBurnCalories);
+                        if (data.goals.goalExerciseMinutes !== undefined) settings.goalExerciseMinutes = Number(data.goals.goalExerciseMinutes);
+                        if (data.goals.goalSteps !== undefined) settings.goalSteps = Number(data.goals.goalSteps);
+                        if (data.goals.userWeightKg !== undefined) settings.userWeightKg = Number(data.goals.userWeightKg);
+                    }
+                    persistSettings();
+
+                    await StorageDB.replaceAll(records, dailyStatusMap, workouts);
+                    renderExerciseHistoryDropdown();
                     renderDailyStatusBadges();
+                    renderWorkouts();
                     renderRecords();
                     renderDashboard();
                     showToast('備份匯入完成！', 'success');
@@ -2248,6 +3059,7 @@
         function getAllRecordedDatesSorted() {
             return Array.from(new Set([
                 ...records.map(r => r.rawDate),
+                ...workouts.map(w => w.rawDate),
                 ...Object.keys(dailyStatusMap)
             ])).filter(Boolean).sort();
         }
@@ -2319,24 +3131,27 @@
                     start: allDates[0] || '',
                     end: allDates[allDates.length - 1] || '',
                     filteredRecords: [...records],
+                    filteredWorkouts: [...workouts],
                     filteredDates: allDates
                 };
             }
 
             if (!start || !end) {
-                return { valid: false, error: '請同時選擇開始日期與結束日期', filteredRecords: [], filteredDates: [] };
+                return { valid: false, error: '請同時選擇開始日期與結束日期', filteredRecords: [], filteredWorkouts: [], filteredDates: [] };
             }
             if (start > end) {
-                return { valid: false, error: '開始日期不可晚於結束日期', filteredRecords: [], filteredDates: [] };
+                return { valid: false, error: '開始日期不可晚於結束日期', filteredRecords: [], filteredWorkouts: [], filteredDates: [] };
             }
 
             const filteredRecords = records.filter(r => r.rawDate && r.rawDate >= start && r.rawDate <= end);
+            const filteredWorkouts = workouts.filter(w => w.rawDate && w.rawDate >= start && w.rawDate <= end);
             const filteredDates = Array.from(new Set([
                 ...filteredRecords.map(r => r.rawDate),
+                ...filteredWorkouts.map(w => w.rawDate),
                 ...Object.keys(dailyStatusMap).filter(d => d >= start && d <= end)
             ])).filter(Boolean).sort();
 
-            return { valid: true, isAll: false, start, end, filteredRecords, filteredDates };
+            return { valid: true, isAll: false, start, end, filteredRecords, filteredWorkouts, filteredDates };
         }
 
         function updateExportPreview() {
@@ -2356,6 +3171,7 @@
 
             const mealCount = res.filteredRecords.length;
             const photoCount = res.filteredRecords.filter(r => r.imageSrc).length;
+            const workoutCount = res.filteredWorkouts.length;
             const statusCount = res.filteredDates.filter(d => Boolean(dailyStatusMap[d])).length;
             const totalDays = res.filteredDates.length;
 
@@ -2363,22 +3179,22 @@
                 ? (res.start && res.end ? `全部日期（${formatDateSlash(res.start)} ～ ${formatDateSlash(res.end)}）` : '全部日期')
                 : (res.start === res.end ? formatDateSlash(res.start) : `${formatDateSlash(res.start)} ～ ${formatDateSlash(res.end)}`);
 
-            if (mealCount === 0 && statusCount === 0) {
+            if (mealCount === 0 && workoutCount === 0 && statusCount === 0) {
                 box.className = 'bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs space-y-1 text-amber-800';
                 rangeEl.textContent = `📅 匯出區間：${rangeLabel}`;
-                statsEl.textContent = '⚠️ 此日期範圍內沒有任何餐點或身體狀態紀錄。';
+                statsEl.textContent = '⚠️ 此日期範圍內沒有任何餐點、運動或身體狀態紀錄。';
                 confirmBtn.disabled = true;
                 return;
             }
 
             box.className = 'bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 text-xs space-y-1 text-slate-700';
             rangeEl.textContent = `📅 匯出區間：${rangeLabel}`;
-            statsEl.textContent = `🍽️ 符合餐點：${mealCount} 筆（含 ${photoCount} 張照片）｜💧 身體狀態：${statusCount} 天｜共涵蓋 ${totalDays} 天`;
+            statsEl.textContent = `🍽️ 餐點：${mealCount} 筆（${photoCount} 圖）｜🏃 運動：${workoutCount} 筆｜💧 狀態：${statusCount} 天｜共 ${totalDays} 天`;
             confirmBtn.disabled = false;
         }
 
         function openExcelExportModal() {
-            if (records.length === 0 && Object.keys(dailyStatusMap).length === 0) {
+            if (records.length === 0 && workouts.length === 0 && Object.keys(dailyStatusMap).length === 0) {
                 showToast('目前沒有任何紀錄可匯出', 'warning');
                 return;
             }
@@ -2396,7 +3212,7 @@
                 showToast(res.error || '請選擇有效的日期區間', 'warning');
                 return;
             }
-            if (res.filteredRecords.length === 0 && res.filteredDates.length === 0) {
+            if (res.filteredRecords.length === 0 && res.filteredWorkouts.length === 0 && res.filteredDates.length === 0) {
                 showToast('此日期範圍內沒有任何紀錄可匯出', 'warning');
                 return;
             }
@@ -2415,10 +3231,11 @@
                 start: getAllRecordedDatesSorted()[0] || '',
                 end: getAllRecordedDatesSorted().slice(-1)[0] || '',
                 filteredRecords: [...records],
+                filteredWorkouts: [...workouts],
                 filteredDates: getAllRecordedDatesSorted()
             };
 
-            if (scope.filteredRecords.length === 0 && scope.filteredDates.length === 0) {
+            if (scope.filteredRecords.length === 0 && scope.filteredWorkouts.length === 0 && scope.filteredDates.length === 0) {
                 showToast('目前沒有任何紀錄可匯出', 'warning');
                 return;
             }
@@ -2596,33 +3413,39 @@
                 ws2.columns = [
                     { key: 'date', width: 13 },
                     { key: 'weekday', width: 8 },
-                    { key: 'meals', width: 10 },
-                    { key: 'calories', width: 15 },
-                    { key: 'protein', width: 14 },
-                    { key: 'fat', width: 13 },
-                    { key: 'carbs', width: 13 },
-                    { key: 'water', width: 14 },
-                    { key: 'poop', width: 12 },
-                    { key: 'goalStatus', width: 18 }
+                    { key: 'meals', width: 9 },
+                    { key: 'calories', width: 14 },
+                    { key: 'protein', width: 13 },
+                    { key: 'fat', width: 12 },
+                    { key: 'carbs', width: 12 },
+                    { key: 'workoutMin', width: 13 },
+                    { key: 'steps', width: 12 },
+                    { key: 'burnCal', width: 14 },
+                    { key: 'netCal', width: 14 },
+                    { key: 'water', width: 13 },
+                    { key: 'poop', width: 11 },
+                    { key: 'goalStatus', width: 16 },
+                    { key: 'workoutStatus', width: 16 }
                 ];
 
-                ws2.mergeCells('A1:J1');
+                ws2.mergeCells('A1:O1');
                 const title2 = ws2.getCell('A1');
-                title2.value = `每日總計與目標達成統計｜區間：${rangeText}（目標：熱量 ${settings.goalCalories} kcal｜P ${settings.goalProtein}g / F ${settings.goalFat}g / C ${settings.goalCarbs}g｜喝水 ${settings.goalWater} ml｜排便 ${settings.goalPoop} 次）`;
-                title2.font = { name: 'Microsoft JhengHei', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+                title2.value = `每日總計與目標達成統計｜區間：${rangeText}（目標：攝取 ${settings.goalCalories} kcal｜消耗 ${settings.goalBurnCalories} kcal / ${settings.goalExerciseMinutes} 分 / ${settings.goalSteps} 步｜喝水 ${settings.goalWater} ml）`;
+                title2.font = { name: 'Microsoft JhengHei', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
                 title2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
                 title2.alignment = { vertical: 'middle', horizontal: 'center' };
                 ws2.getRow(1).height = 32;
 
                 const headerRow2 = ws2.addRow([
-                    '日期', '星期', '餐數', '總熱量 (kcal)', '總蛋白質 (g)',
-                    '總脂肪 (g)', '總碳水 (g)', '喝水量 (ml)', '排便 (次)', '熱量達標狀態'
+                    '日期', '星期', '餐數', '攝取熱量 (kcal)', '蛋白質 (g)',
+                    '脂肪 (g)', '碳水 (g)', '運動時長 (分)', '總步數', '運動消耗 (kcal)',
+                    '淨熱量 (kcal)', '喝水量 (ml)', '排便 (次)', '熱量達標', '運動達標'
                 ]);
                 headerRow2.height = 26;
                 headerRow2.eachCell(cell => {
-                    cell.font = { name: 'Microsoft JhengHei', size: 11, bold: true, color: { argb: 'FF134E4A' } };
+                    cell.font = { name: 'Microsoft JhengHei', size: 10, bold: true, color: { argb: 'FF134E4A' } };
                     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCCFBF1' } };
-                    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
                     cell.border = thinBorder;
                 });
 
@@ -2630,20 +3453,34 @@
 
                 allDates.forEach((d, idx) => {
                     const dRecs = scope.filteredRecords.filter(r => r.rawDate === d);
+                    const dWorkouts = (scope.filteredWorkouts || []).filter(w => w.rawDate === d);
                     const sumCal = Math.round(dRecs.reduce((s, r) => s + (Number(r.calories) || 0), 0));
                     const sumP = Math.round(dRecs.reduce((s, r) => s + (Number(r.protein) || 0), 0) * 10) / 10;
                     const sumF = Math.round(dRecs.reduce((s, r) => s + (Number(r.fat) || 0), 0) * 10) / 10;
                     const sumC = Math.round(dRecs.reduce((s, r) => s + (Number(r.carbs) || 0), 0) * 10) / 10;
+                    const sumWMin = Math.round(dWorkouts.reduce((s, w) => s + (Number(w.durationMin) || 0), 0));
+                    const sumSteps = Math.round(dWorkouts.reduce((s, w) => s + (Number(w.steps) || 0), 0));
+                    const sumBurn = Math.round(dWorkouts.reduce((s, w) => s + (Number(w.caloriesBurned) || 0), 0));
+                    const netCal = sumCal - sumBurn;
                     const st = dailyStatusMap[d];
 
                     const goalCal = settings.goalCalories || 2000;
                     const statusLabel = dRecs.length === 0
-                        ? '僅紀錄狀態'
+                        ? '無飲食紀錄'
                         : sumCal > goalCal * 1.1
                             ? `超標 (+${sumCal - goalCal})`
                             : sumCal >= goalCal * 0.8
                                 ? '達標範圍'
                                 : `偏低 (${sumCal - goalCal})`;
+
+                    const wEval = evaluateDailyWorkoutGoal(d);
+                    const workoutStatusLabel = !wEval.hasAnyGoal
+                        ? '未設目標'
+                        : wEval.achieved
+                            ? '已達標'
+                            : wEval.partial
+                                ? '部分達標'
+                                : '未達標';
 
                     const row = ws2.addRow([
                         formatDateSlash(d),
@@ -2653,9 +3490,14 @@
                         sumP,
                         sumF,
                         sumC,
+                        sumWMin,
+                        sumSteps,
+                        sumBurn,
+                        netCal,
                         st ? Number(st.water) || 0 : null,
                         st ? Number(st.poop) || 0 : null,
-                        statusLabel
+                        statusLabel,
+                        workoutStatusLabel
                     ]);
                     row.height = 24;
                     row.eachCell({ includeEmpty: true }, (cell, colNum) => {
@@ -2665,7 +3507,7 @@
                         if (idx % 2 === 1) {
                             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
                         }
-                        if (colNum === 4 || (colNum === 8 && cell.value !== null && cell.value !== '')) cell.numFmt = '#,##0';
+                        if ([4, 8, 9, 10, 11].includes(colNum) || (colNum === 12 && cell.value !== null && cell.value !== '')) cell.numFmt = '#,##0';
                         if (colNum >= 5 && colNum <= 7) cell.numFmt = '0.0';
                     });
                 });
@@ -2679,18 +3521,112 @@
                         { formula: `AVERAGE(E3:E${lastRow2})` },
                         { formula: `AVERAGE(F3:F${lastRow2})` },
                         { formula: `AVERAGE(G3:G${lastRow2})` },
-                        { formula: `IFERROR(AVERAGE(H3:H${lastRow2}),"")` },
-                        { formula: `IFERROR(AVERAGE(I3:I${lastRow2}),"")` },
-                        `共 ${allDates.length} 天`
+                        { formula: `AVERAGE(H3:H${lastRow2})` },
+                        { formula: `AVERAGE(I3:I${lastRow2})` },
+                        { formula: `AVERAGE(J3:J${lastRow2})` },
+                        { formula: `AVERAGE(K3:K${lastRow2})` },
+                        { formula: `IFERROR(AVERAGE(L3:L${lastRow2}),"")` },
+                        { formula: `IFERROR(AVERAGE(M3:M${lastRow2}),"")` },
+                        `共 ${allDates.length} 天`, ''
                     ]);
                     avgRow.height = 26;
                     avgRow.eachCell({ includeEmpty: true }, (cell, colNum) => {
-                        cell.font = { name: 'Microsoft JhengHei', size: 11, bold: true, color: { argb: 'FF134E4A' } };
+                        cell.font = { name: 'Microsoft JhengHei', size: 10, bold: true, color: { argb: 'FF134E4A' } };
                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDFA' } };
                         cell.alignment = { vertical: 'middle', horizontal: 'center' };
                         cell.border = thinBorder;
-                        if (colNum === 4 || colNum === 8) cell.numFmt = '#,##0';
-                        if (colNum === 3 || (colNum >= 5 && colNum <= 7) || colNum === 9) cell.numFmt = '0.0';
+                        if ([4, 8, 9, 10, 11, 12].includes(colNum)) cell.numFmt = '#,##0';
+                        if (colNum === 3 || (colNum >= 5 && colNum <= 7) || colNum === 13) cell.numFmt = '0.0';
+                    });
+                }
+
+                // --------------------------------------------------------
+                // Sheet 3: 每日運動紀錄
+                // --------------------------------------------------------
+                const ws3 = workbook.addWorksheet('每日運動紀錄', {
+                    views: [{ state: 'frozen', ySplit: 2 }]
+                });
+
+                ws3.columns = [
+                    { key: 'date', width: 13 },
+                    { key: 'weekday', width: 8 },
+                    { key: 'exerciseType', width: 20 },
+                    { key: 'intensity', width: 10 },
+                    { key: 'durationMin', width: 13 },
+                    { key: 'steps', width: 12 },
+                    { key: 'distanceKm', width: 12 },
+                    { key: 'caloriesBurned', width: 15 },
+                    { key: 'remark', width: 32 }
+                ];
+
+                ws3.mergeCells('A1:I1');
+                const title3 = ws3.getCell('A1');
+                title3.value = `每日運動消耗紀錄表（區間：${rangeText}）`;
+                title3.font = { name: 'Microsoft JhengHei', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+                title3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEA580C' } };
+                title3.alignment = { vertical: 'middle', horizontal: 'center' };
+                ws3.getRow(1).height = 32;
+
+                const headerRow3 = ws3.addRow([
+                    '日期', '星期', '運動項目', '強度', '時長 (分鐘)',
+                    '步數', '距離 (km)', '消耗熱量 (kcal)', '備註 / AI 分析'
+                ]);
+                headerRow3.height = 26;
+                headerRow3.eachCell(cell => {
+                    cell.font = { name: 'Microsoft JhengHei', size: 11, bold: true, color: { argb: 'FF7C2D12' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFEDD5' } };
+                    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                    cell.border = thinBorder;
+                });
+
+                const sortedWorkouts = [...(scope.filteredWorkouts || [])].sort((a, b) => {
+                    if (a.rawDate !== b.rawDate) return a.rawDate.localeCompare(b.rawDate);
+                    return (a.createdAt || 0) - (b.createdAt || 0);
+                });
+
+                sortedWorkouts.forEach((w, idx) => {
+                    const row = ws3.addRow([
+                        formatDateSlash(w.rawDate),
+                        getWeekdayZh(w.rawDate),
+                        w.exerciseType || '',
+                        w.intensity || '中等',
+                        Number(w.durationMin) || 0,
+                        Number(w.steps) || 0,
+                        w.distanceKm ? Number(w.distanceKm) : null,
+                        Number(w.caloriesBurned) || 0,
+                        w.remark || ''
+                    ]);
+                    row.height = 24;
+                    row.eachCell({ includeEmpty: true }, (cell, colNum) => {
+                        cell.font = { name: 'Microsoft JhengHei', size: 10, color: { argb: 'FF1E293B' } };
+                        cell.border = thinBorder;
+                        if (idx % 2 === 1) {
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF7ED' } };
+                        }
+                        cell.alignment = { vertical: 'middle', horizontal: (colNum === 3 || colNum === 9) ? 'left' : 'center', wrapText: true };
+                        if ([5, 6, 8].includes(colNum)) cell.numFmt = '#,##0';
+                        if (colNum === 7 && cell.value !== null) cell.numFmt = '0.0';
+                    });
+                });
+
+                if (sortedWorkouts.length > 0) {
+                    const lastRow3 = sortedWorkouts.length + 2;
+                    const sumRow3 = ws3.addRow([
+                        '總計', '', `${sortedWorkouts.length} 筆`, '',
+                        { formula: `SUM(E3:E${lastRow3})` },
+                        { formula: `SUM(F3:F${lastRow3})` },
+                        { formula: `SUM(G3:G${lastRow3})` },
+                        { formula: `SUM(H3:H${lastRow3})` },
+                        ''
+                    ]);
+                    sumRow3.height = 26;
+                    sumRow3.eachCell({ includeEmpty: true }, (cell, colNum) => {
+                        cell.font = { name: 'Microsoft JhengHei', size: 11, bold: true, color: { argb: 'FF7C2D12' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF7ED' } };
+                        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                        cell.border = thinBorder;
+                        if ([5, 6, 8].includes(colNum)) cell.numFmt = '#,##0';
+                        if (colNum === 7) cell.numFmt = '0.0';
                     });
                 }
 
@@ -2788,6 +3724,7 @@
             document.getElementById('dashboardDate').value = today;
             document.getElementById('statusDate').value = today;
             document.getElementById('recordDate').value = today;
+            document.getElementById('workoutDate').value = today;
 
             // Smart default meal type by local hour
             const hour = new Date().getHours();
@@ -2799,6 +3736,7 @@
             const loaded = await StorageDB.loadAll();
             records = loaded.records;
             dailyStatusMap = loaded.dailyStatusMap;
+            workouts = loaded.workouts || [];
 
             const statusText = document.getElementById('storageStatusText');
             statusText.textContent = StorageDB.useFallback
@@ -2807,7 +3745,9 @@
 
             setupDragDropAndPaste();
             loadStatusInputsForDate(today);
+            renderExerciseHistoryDropdown();
             renderDailyStatusBadges();
+            renderWorkouts();
             renderRecords();
             renderDashboard();
         });
