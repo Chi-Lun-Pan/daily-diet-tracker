@@ -158,7 +158,7 @@
                                 <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>餐點</span>
                                 <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-orange-500 inline-block"></span>運動</span>
                                 <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-500 inline-block"></span>喝水</span>
-                                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-violet-500 inline-block"></span>✨</span>
+                                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-violet-500 inline-block"></span>💩</span>
                             </div>
                             <button type="button" onclick="jumpDashboardToday(); closeDashboardCalendar();" class="text-emerald-600 hover:text-emerald-700 font-semibold">回到今天</button>
                         </div>
@@ -181,7 +181,7 @@
                     <span id="homeTabBurnBadge" class="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight">0 kcal</span>
                 </button>
                 <button type="button" id="homeSubTabHydration" onclick="switchHomeSubTab('hydration')" class="py-2 px-1.5 rounded-xl text-slate-600 hover:text-slate-800 font-semibold transition active:scale-95 flex flex-col items-center justify-center gap-0.5">
-                    <span class="text-xs sm:text-sm leading-tight">💧 喝水・✨</span>
+                    <span class="text-xs sm:text-sm leading-tight">💧 喝水・💩</span>
                     <span id="homeTabWaterBadge" class="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight">0ml · 0次</span>
                 </button>
             </div>
@@ -439,7 +439,7 @@
                     <!-- ✨ Card (Lavender Violet) -->
                     <div class="bg-violet-50/70 rounded-2xl p-4 sm:p-5 border border-violet-200/80 flex flex-col justify-between space-y-3">
                         <div class="flex items-center justify-between text-xs text-slate-600">
-                            <span class="font-bold text-violet-900 text-sm">✨ 當日次數</span>
+                            <span class="font-bold text-violet-900 text-sm">💩 當日次數</span>
                             <div class="flex items-center gap-1.5">
                                 <span id="dashPoopGoalText" class="text-violet-700 font-medium">目標 1 次</span>
                                 <span id="dashStatusSavedBadge" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 font-medium">未設定</span>
@@ -465,7 +465,7 @@
             <!-- Recent Daily Status History -->
             <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-slate-800">📋 近期 💧 與 ✨ 紀錄（點擊可切換日期）</h3>
+                    <h3 class="text-sm font-bold text-slate-800">📋 近期 💧 與 💩 紀錄（點擊可切換日期）</h3>
                     <button type="button" onclick="openQuickAddModal('status', false)" class="text-xs bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold px-2.5 py-1 rounded-lg transition">手動微調</button>
                 </div>
                 <div id="homeHydrationHistoryList" class="flex flex-wrap gap-2"></div>
@@ -509,7 +509,7 @@
                         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>餐點熱量</span>
                         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span>運動消耗</span>
                         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>喝水</span>
-                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-500 inline-block"></span>✨</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-500 inline-block"></span>💩</span>
                         <span class="flex items-center gap-1"><span>⭐</span>運動達標</span>
                         <span class="flex items-center gap-1"><span>👑</span>全項達標</span>
                     </div>
@@ -580,7 +580,7 @@
                     <!-- 4. ✨ Goal (Separated, Lavender Violet) -->
                     <div class="bg-violet-50/70 border border-violet-200/80 rounded-xl p-3 space-y-1.5">
                         <div class="flex items-center justify-between text-[11px] text-violet-900 font-semibold">
-                            <span>✨ 達標</span>
+                            <span>💩 達標</span>
                             <span id="calMonthPoopRate" class="text-[10px] bg-white px-1.5 py-0.5 rounded-md border border-violet-200">0%</span>
                         </div>
                         <div class="flex items-baseline gap-1">
@@ -598,7 +598,7 @@
                 <div class="rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-violet-50/70 border border-emerald-200/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span class="font-semibold text-slate-700 flex items-center gap-1.5">
                         <span>👑</span>
-                        <span>本月全項達標完美天數（熱量＋運動＋喝水＋✨全達成）</span>
+                        <span>本月全項達標完美天數（熱量＋運動＋喝水＋💩全達成）</span>
                     </span>
                     <span id="calMonthPerfectDays" class="font-bold text-emerald-700 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200">0 天</span>
                 </div>
@@ -769,7 +769,7 @@
                 <div class="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1 rounded-xl text-xs sm:text-sm font-semibold">
                     <button type="button" id="qaTabMeal" onclick="switchQuickAddTab('meal')" class="py-2 rounded-lg bg-white text-emerald-700 shadow-sm transition">🍽️ 餐點飲食</button>
                     <button type="button" id="qaTabWorkout" onclick="switchQuickAddTab('workout')" class="py-2 rounded-lg text-slate-600 hover:text-slate-800 transition">🏃 運動消耗</button>
-                    <button type="button" id="qaTabStatus" onclick="switchQuickAddTab('status')" class="py-2 rounded-lg text-slate-600 hover:text-slate-800 transition">💧 喝水・✨</button>
+                    <button type="button" id="qaTabStatus" onclick="switchQuickAddTab('status')" class="py-2 rounded-lg text-slate-600 hover:text-slate-800 transition">💧 喝水・💩</button>
                 </div>
             </div>
 
@@ -1029,7 +1029,7 @@
                         <!-- ✨ Quick Stepper Card (Lavender Violet) -->
                         <div class="bg-violet-50/70 border border-violet-200/80 rounded-xl p-4 flex flex-col justify-between space-y-3">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-violet-800">✨ 次數快捷調整</span>
+                                <span class="text-xs font-bold text-violet-800">💩 次數快捷調整</span>
                                 <span id="qaPoopGoalHint" class="text-[11px] text-violet-700">目標 1 次</span>
                             </div>
                             <div class="flex items-center justify-between py-1">
@@ -1053,7 +1053,7 @@
                             <input type="number" inputmode="numeric" id="statusWater" value="0" min="0" step="50" oninput="syncQaStatusDisplaysFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">手動微調 ✨ (次)</label>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">手動微調 💩 (次)</label>
                             <input type="number" inputmode="numeric" id="statusPoop" value="0" min="0" max="20" oninput="syncQaStatusDisplaysFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                         </div>
                         <button type="button" onclick="saveDailyStatus()" class="col-span-2 sm:col-span-1 bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2.5 sm:py-2 rounded-xl text-sm transition shadow-sm">
@@ -1226,7 +1226,7 @@
                             <input type="number" id="settingGoalWater" value="2500" min="500" step="100" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-violet-700 mb-1">每日 ✨ 目標 (次)</label>
+                            <label class="block text-xs font-medium text-violet-700 mb-1">每日 💩 目標 (次)</label>
                             <input type="number" id="settingGoalPoop" value="1" min="1" max="10" step="1" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none">
                         </div>
                     </div>
@@ -1361,7 +1361,7 @@
                 <div>
                     <div class="text-xs font-semibold text-slate-600 mb-2">目前顯示的快捷按鈕（點擊 × 移除）</div>
                     <div id="waterPresetsListContainer" class="flex flex-wrap gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[52px]"></div>
-                    <p class="text-[11px] text-slate-400 mt-1.5">修改會即時套用到「喝水・✨」分頁與快速記錄抽屜。</p>
+                    <p class="text-[11px] text-slate-400 mt-1.5">修改會即時套用到「喝水・💩」分頁與快速記錄抽屜。</p>
                 </div>
             </div>
             <div class="bg-slate-50 px-5 py-3 flex items-center justify-between border-t border-slate-200">
@@ -1485,7 +1485,7 @@
                         <span>🏃</span><span>記這天運動</span>
                     </button>
                     <button type="button" onclick="openQuickAddForCalPage('status')" class="py-2 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 border border-sky-200 text-sky-800 text-xs font-bold transition flex items-center justify-center gap-1">
-                        <span>💧</span><span>記喝水・✨</span>
+                        <span>💧</span><span>記喝水・💩</span>
                     </button>
                 </div>
             </div>
@@ -2195,7 +2195,7 @@
             renderDailyStatusBadges();
             renderDashboard();
             renderRecords();
-            showToast(`${date} ✨ 次數：${nextPoop} 次`, 'info', 1500);
+            showToast(`${date} 💩 次數：${nextPoop} 次`, 'info', 1500);
             try { await StorageDB.saveDailyStatus(date, dailyStatusMap[date]); } catch (e) { console.warn(e); }
         }
 
@@ -3847,7 +3847,7 @@
             renderDailyStatusBadges();
             renderDashboard();
             renderRecords();
-            showToast(`已儲存 ${date} 狀態（💧 ${water}ml · ✨ ${poop}次）`, 'success');
+            showToast(`已儲存 ${date} 狀態（💧 ${water}ml · 💩 ${poop}次）`, 'success');
         }
 
         async function quickAddWater(amount) {
@@ -3882,7 +3882,7 @@
 
         async function deleteDailyStatus(date, event) {
             if (event) event.stopPropagation();
-            const ok = await showConfirmDialog(`確定要刪除 ${date} 的 💧 與 ✨ 紀錄嗎？`, '刪除身體狀態', '確定刪除', true);
+            const ok = await showConfirmDialog(`確定要刪除 ${date} 的 💧 與 💩 紀錄嗎？`, '刪除身體狀態', '確定刪除', true);
             if (!ok) return;
             delete dailyStatusMap[date];
             renderDailyStatusBadges();
@@ -3907,7 +3907,7 @@
             targets.forEach(container => {
                 container.innerHTML = '';
                 if (dates.length === 0) {
-                    container.innerHTML = '<span class="text-xs text-slate-400">尚未設定任何日期的 💧 與 ✨ 紀錄</span>';
+                    container.innerHTML = '<span class="text-xs text-slate-400">尚未設定任何日期的 💧 與 💩 紀錄</span>';
                     return;
                 }
                 dates.forEach(d => {
@@ -3916,7 +3916,7 @@
                     badge.onclick = () => selectDateFromBadge(d);
                     badge.className = 'cursor-pointer bg-sky-50 hover:bg-sky-100 active:scale-95 border border-sky-200 text-sky-900 text-xs px-3 py-1.5 rounded-xl flex items-center gap-2 transition';
                     badge.innerHTML = `
-                        <span><strong>📅 ${escapeHtml(d)} (${getWeekdayZh(d)})</strong>：💧 ${st.water}ml ｜ ✨ ${st.poop}次</span>
+                        <span><strong>📅 ${escapeHtml(d)} (${getWeekdayZh(d)})</strong>：💧 ${st.water}ml ｜ 💩 ${st.poop}次</span>
                         <button onclick="deleteDailyStatus('${escapeHtml(d)}', event)" class="text-red-500 hover:text-red-700 font-bold ml-1 px-1" title="刪除此日狀態">&times;</button>
                     `;
                     container.appendChild(badge);
@@ -4195,7 +4195,7 @@
                 if (hasMeal) tips.push(`攝取 ${Math.round(mealCalByDate[dateStr])} kcal`);
                 if (hasWorkout) tips.push(`運動消耗 ${Math.round(workoutBurnByDate[dateStr])} kcal`);
                 if (hasWater) tips.push(`喝水 ${Number(st.water)}ml`);
-                if (hasPoop) tips.push(`✨ ${Number(st.poop)}次`);
+                if (hasPoop) tips.push(`💩 ${Number(st.poop)}次`);
 
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -4701,7 +4701,7 @@
                             <span class="bg-white px-2 py-0.5 rounded-md border border-slate-200 font-semibold text-emerald-700">🔥 ${dayCal} kcal</span>
                             <span class="bg-white px-2 py-0.5 rounded-md border border-slate-200 text-slate-600">P ${dayP}g · F ${dayF}g · C ${dayC}g</span>
                             <span class="bg-white px-2 py-0.5 rounded-md border border-slate-200 text-sky-700">💧 ${st ? st.water + 'ml' : '未設定'}</span>
-                            <span class="bg-white px-2 py-0.5 rounded-md border border-slate-200 text-violet-700">✨ ${st ? st.poop + '次' : '未設定'}</span>
+                            <span class="bg-white px-2 py-0.5 rounded-md border border-slate-200 text-violet-700">💩 ${st ? st.poop + '次' : '未設定'}</span>
                         </div>
                     </div>
                 `;
@@ -5263,7 +5263,7 @@
             if (dayCount === 1 && scope.filteredDates[0]) {
                 const st = dailyStatusMap[scope.filteredDates[0]];
                 if (st) {
-                    lines.push(`💧 喝水 ${st.water} ml｜✨ ${st.poop} 次`);
+                    lines.push(`💧 喝水 ${st.water} ml｜💩 ${st.poop} 次`);
                 }
             }
             return lines.join('\n');
@@ -5500,7 +5500,7 @@
                 const headers1 = [
                     '日期', '星期', '餐別', '餐點照片', '飲食內容',
                     '熱量 (kcal)', '蛋白質 (g)', '脂肪 (g)', '碳水 (g)',
-                    '當日喝水 (ml)', '✨ (次)', '備註'
+                    '當日喝水 (ml)', '💩 (次)', '備註'
                 ];
                 const headerRow1 = ws1.addRow(headers1);
                 headerRow1.height = 26;
@@ -5651,7 +5651,7 @@
                 const headerRow2 = ws2.addRow([
                     '日期', '星期', '餐數', '攝取熱量 (kcal)', '蛋白質 (g)',
                     '脂肪 (g)', '碳水 (g)', '運動時長 (分)', '總步數', '運動消耗 (kcal)',
-                    '淨熱量 (kcal)', '喝水量 (ml)', '✨ (次)', '熱量達標', '運動達標'
+                    '淨熱量 (kcal)', '喝水量 (ml)', '💩 (次)', '熱量達標', '運動達標'
                 ]);
                 headerRow2.height = 26;
                 headerRow2.eachCell(cell => {
@@ -6277,7 +6277,7 @@
             renderCalendarPage();
             renderDashboard();
             renderDailyStatusBadges();
-            showToast(`${target} ✨ 次數：${dailyStatusMap[target].poop} 次`, 'info', 1500);
+            showToast(`${target} 💩 次數：${dailyStatusMap[target].poop} 次`, 'info', 1500);
             try { await StorageDB.saveDailyStatus(target, dailyStatusMap[target]); } catch (e) { console.warn(e); }
         }
 
@@ -6425,7 +6425,7 @@
                 if (hasMeal) tipParts.push(`攝取 ${dayCal} kcal${calMet ? ' (達標)' : calOver ? ' (超標)' : ''}`);
                 if (hasWorkout) tipParts.push(`運動 -${dayBurn} kcal${workoutMet ? ' (達標)' : ''}`);
                 if (hasWater) tipParts.push(`喝水 ${waterVal}ml${waterMet ? ' (達標)' : ''}`);
-                if (hasPoop) tipParts.push(`✨ ${poopVal}次${poopMet ? ' (達標)' : ''}`);
+                if (hasPoop) tipParts.push(`💩 ${poopVal}次${poopMet ? ' (達標)' : ''}`);
 
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -6479,7 +6479,7 @@
                     dots.push(`<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-sky-200' : 'bg-sky-500'} ${waterMet ? 'ring-1 ring-offset-1 ring-sky-400' : 'opacity-70'}" title="喝水 ${waterVal}ml"></span>`);
                 }
                 if (hasPoop) {
-                    dots.push(`<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-violet-200' : 'bg-violet-500'} ${poopMet ? 'ring-1 ring-offset-1 ring-violet-400' : 'opacity-70'}" title="✨ ${poopVal}次"></span>`);
+                    dots.push(`<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-violet-200' : 'bg-violet-500'} ${poopMet ? 'ring-1 ring-offset-1 ring-violet-400' : 'opacity-70'}" title="💩 ${poopVal}次"></span>`);
                 }
 
                 btn.innerHTML = `
@@ -6590,7 +6590,7 @@
                     </div>
                 </div>
                 <div class="bg-violet-50/70 border border-violet-200/70 rounded-xl p-3">
-                    <div class="text-[11px] text-violet-800">✨ 次數</div>
+                    <div class="text-[11px] text-violet-800">💩 次數</div>
                     <div class="flex items-center justify-between mt-0.5">
                         <div class="text-lg font-bold text-violet-700">${Number(st.poop) || 0} <span class="text-xs font-normal text-violet-600">次</span></div>
                         <div class="flex items-center gap-1">
