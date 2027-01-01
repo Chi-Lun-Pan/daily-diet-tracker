@@ -20,8 +20,9 @@ export async function POST(request) {
       generationConfig: { maxOutputTokens: 16 }
     };
 
-    const { usedModel, keySource } = await callGeminiGenerateContent(requestBody, modelPref, user.email);
-    return jsonResponse({ ok: true, usedModel, keySource });
+    // Always force a fresh tier probe on manual test so upgrading Free -> Paid is detected immediately
+    const { usedModel, keySource, keyTier } = await callGeminiGenerateContent(requestBody, modelPref, user.email, { forceTierProbe: true });
+    return jsonResponse({ ok: true, usedModel, keySource, keyTier });
   } catch (err) {
     console.error('[api/ai/test] error:', redactSecrets(err?.message || err));
     return jsonResponse({ error: redactSecrets(err?.message || '後端 AI 連線測試失敗') }, 500);

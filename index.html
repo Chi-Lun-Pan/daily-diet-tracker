@@ -1630,6 +1630,9 @@
             model: 'auto',
             resolvedAutoModel: '',
             resolvedAutoKeyTail: '',
+            resolvedKeyTier: '',
+            resolvedKeyTierAt: 0,
+            resolvedKeyTierOwner: '',
             autoModelDefaultMigrated: true,
             proPriorityMigrated: true,
             neonPriorityMigrated: true,
@@ -2279,6 +2282,35 @@
         // ============================================================
         // 5b. Vercel Backend & Google Sign-In Authentication
         // ============================================================
+        function getActiveKeyOwnerTag() {
+            if (useServerAiBackend()) {
+                const email = backendConfig.user?.email || 'anon';
+                const src = backendConfig.hasUserDedicatedKey ? 'dedicated' : 'shared';
+                return `server:${email}:${src}`;
+            }
+            const tail = (settings.apiKey || '').trim().slice(-6);
+            return `local:${tail}`;
+        }
+
+        function getActiveKnownKeyTier() {
+            const TTL = 24 * 60 * 60 * 1000;
+            if (!settings.resolvedKeyTier || !settings.resolvedKeyTierAt) return '';
+            if (Date.now() - settings.resolvedKeyTierAt > TTL) return '';
+            if (settings.resolvedKeyTierOwner !== getActiveKeyOwnerTag()) return '';
+            return settings.resolvedKeyTier === 'paid' || settings.resolvedKeyTier === 'free'
+                ? settings.resolvedKeyTier
+                : '';
+        }
+
+        function recordResolvedKeyTier(tier) {
+            if (tier !== 'paid' && tier !== 'free') return;
+            settings.resolvedKeyTier = tier;
+            settings.resolvedKeyTierAt = Date.now();
+            settings.resolvedKeyTierOwner = getActiveKeyOwnerTag();
+            persistSettings();
+            updateAutoModelHintText();
+        }
+
         function hasLocalPersonalApiKey() {
             return Boolean(settings.apiKey && settings.apiKey.trim().length > 10);
         }
@@ -2670,21 +2702,25 @@
             if (!hint) return;
             if (sel === 'auto') {
                 hint.classList.remove('hidden');
+                const knownTier = getActiveKnownKeyTier();
+                const tierBadge = knownTier === 'paid'
+                    ? '💎 付費方案（Neon/Pro 可用）'
+                    : (knownTier === 'free' ? '🆓 免費方案（自動跳過付費模型，直連高速免費版）' : '自動偵測付費／免費方案');
                 if (isModalUsingServerAi()) {
                     const keySourceNote = backendConfig.hasUserDedicatedKey ? '個人專屬 Key' : '雲端共用 Key';
                     if (settings.resolvedAutoModel) {
-                        hint.textContent = `🤖 Pro 優先自動模式（${keySourceNote}）：最近使用 ${settings.resolvedAutoModel}（遇額度限制自動切換備援）。`;
+                        hint.textContent = `🤖 ${tierBadge} · ${keySourceNote} · 目前模型：${settings.resolvedAutoModel}（點下方「測試連線」可重新偵測方案）。`;
                     } else {
-                        hint.textContent = `🤖 Pro 優先自動模式（${keySourceNote}）：優先啟用 Gemini Pro 模型進行高精度辨識，遇額度限制自動備援。`;
+                        hint.textContent = `🤖 ${tierBadge} · ${keySourceNote}：首次自動偵測是否支援付費模型，若為免費 Key 後續直接跳過付費模型加速回應。`;
                     }
                     return;
                 }
                 const keyNow = (document.getElementById('settingApiKey')?.value || settings.apiKey || '').trim();
                 const sameKey = keyNow && settings.resolvedAutoKeyTail && keyNow.slice(-6) === settings.resolvedAutoKeyTail;
                 if (sameKey && settings.resolvedAutoModel) {
-                    hint.textContent = `🤖 Pro 優先自動模式：目前已自動選用 ${settings.resolvedAutoModel}（遇額度限制自動切換備援）。`;
+                    hint.textContent = `🤖 ${tierBadge} · 目前模型：${settings.resolvedAutoModel}（點下方「測試連線」可重新偵測方案）。`;
                 } else {
-                    hint.textContent = '🤖 Pro 優先自動模式：系統將優先挑出你方案可用的 Gemini Pro 模型，免手動選擇。';
+                    hint.textContent = `🤖 ${tierBadge}：系統將自動判斷此 Key 是否支援付費模型，若無則直接跳用最新免費高速模型。`;
                 }
             } else {
                 hint.classList.add('hidden');
@@ -2965,10 +3001,12 @@
 
             const ordered = [];
             const seen = new Set();
+            const skipPaidClient = !forceRefresh && getActiveKnownKeyTier() === 'free';
             const addCandidate = (id) => {
                 if (!id || seen.has(id) || DEPRECATED_NEW_USER_MODELS.has(id)) return;
                 const coolExp = clientFailedModelsCooldown.get(`${tail}:${id}`);
                 if (coolExp && Date.now() < coolExp) return;
+                if (skipPaidClient && /(neon|carbon|-pro\b|-pro-)/i.test(id)) return;
                 seen.add(id);
                 ordered.push(id);
             };
@@ -2981,19 +3019,22 @@
             }
 
             if (availableIds.length > 0) {
-                // Keep at most 1 flagship/Pro candidate upfront so limit-0 Pro models don't block fast latest Flash models
-                for (const p of ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3-pro-preview']) {
-                    if (availableIds.includes(p)) {
-                        const prevSize = ordered.length;
-                        addCandidate(p);
-                        if (ordered.length > prevSize) break;
+                if (!skipPaidClient) {
+                    for (const p of ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3-pro-preview']) {
+                        if (availableIds.includes(p)) {
+                            const prevSize = ordered.length;
+                            addCandidate(p);
+                            if (ordered.length > prevSize) break;
+                        }
                     }
                 }
                 ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3-flash', 'gemini-2.5-flash-lite'].forEach(p => {
                     if (availableIds.includes(p)) addCandidate(p);
                 });
                 availableIds.filter(id => /(hydrogen|flash|lite)/i.test(id)).forEach(addCandidate);
-                availableIds.filter(id => /(neon|carbon|pro)/i.test(id)).forEach(addCandidate);
+                if (!skipPaidClient) {
+                    availableIds.filter(id => /(neon|carbon|pro)/i.test(id)).forEach(addCandidate);
+                }
                 availableIds.forEach(addCandidate);
             } else {
                 // Fallback static priority list if listing endpoint was unavailable
@@ -3067,16 +3108,19 @@
                         }
                     }
                     if (resp.ok) {
+                        const isPaidModel = /(neon|carbon|-pro\b|-pro-)/i.test(candidateModel);
                         if (isAuto) {
                             settings.resolvedAutoModel = candidateModel;
                             settings.resolvedAutoKeyTail = tail;
-                            persistSettings();
-                            updateAutoModelHintText();
+                            recordResolvedKeyTier(isPaidModel ? 'paid' : (getActiveKnownKeyTier() || 'free'));
                         }
                         return { data, usedModel: candidateModel };
                     }
 
                     const rawMsg = data?.error?.message || `Gemini API 錯誤 (HTTP ${resp.status})`;
+                    if (/(neon|carbon|-pro\b|-pro-)/i.test(candidateModel) && resp.status === 429 && /free_tier|limit:\s*0/i.test(rawMsg)) {
+                        recordResolvedKeyTier('free');
+                    }
                     const isHard = resp.status === 404 || resp.status === 403 || /limit:\s*0|no longer available|not found/i.test(rawMsg);
                     clientFailedModelsCooldown.set(`${tail}:${candidateModel}`, Date.now() + (isHard ? 30 * 60 * 1000 : 60 * 1000));
                     cachedAutoModelsList = null;
@@ -3235,14 +3279,17 @@
                     }
                     if (model === 'auto' && data.usedModel) {
                         settings.resolvedAutoModel = data.usedModel;
-                        persistSettings();
-                        updateAutoModelHintText();
+                        if (data.keyTier) {
+                            recordResolvedKeyTier(data.keyTier);
+                        } else {
+                            persistSettings();
+                            updateAutoModelHintText();
+                        }
                     }
                     resultEl.className = 'text-xs text-emerald-600 font-semibold';
                     const srcLabel = data.keySource === 'user_dedicated' ? '個人專屬後端 Key' : '共用後端 Key';
-                    resultEl.textContent = model === 'auto'
-                        ? `✅ 連線成功（${srcLabel} · ${data.usedModel}）`
-                        : `✅ 連線成功（${srcLabel} · ${data.usedModel}）`;
+                    const tierLabel = data.keyTier === 'paid' ? '💎 付費方案' : (data.keyTier === 'free' ? '🆓 免費方案（自動跳過付費模型）' : '');
+                    resultEl.textContent = `✅ 連線成功（${srcLabel}${tierLabel ? ' · ' + tierLabel : ''} · ${data.usedModel}）`;
                 } catch (err) {
                     resultEl.className = 'text-xs text-red-600 font-medium';
                     resultEl.textContent = `❌ 失敗：${err.message}`;
@@ -3287,8 +3334,18 @@
         }
 
         const LOW_FAT_FRUIT_REGEX = /(柿子|甜柿|水柿|柿餅|橘子|柑橘|茂谷柑|椪柑|柳丁|柳橙|香吉士|葡萄柚|柚子|文旦|蘋果|香蕉|芭樂|番石榴|木瓜|蓮霧|水梨|梨子|水蜜桃|桃子|李子|西瓜|哈密瓜|香瓜|洋香瓜|葡萄|奇異果|草莓|藍莓|芒果|鳳梨|火龍果|百香果|釋迦|棗子|櫻桃|龍眼|荔枝|楊桃|枇杷|小番茄|聖女番茄)/;
+        const DRIED_FRUIT_REGEX = /(果乾|柿餅|葡萄乾|蔓越莓乾|紅棗乾|蜜餞)/;
         const ZERO_FAT_DRINK_REGEX = /(美式|黑咖啡|濃縮咖啡|冰美式|熱美式|綠茶|紅茶|烏龍茶|青茶|麥茶|玄米茶|普洱茶|花茶|四季春|金萱|包種|氣泡水|礦泉水|白開水|無糖茶|冷泡茶|運動飲料|舒跑|寶礦力|沙士|可樂|雪碧|蘋果西打)/;
-        const HIGH_FAT_EXCLUSION_REGEX = /(酪梨|牛油果|榴槤|椰子|橄欖|鮮奶油|奶油|起司|乳酪|芝士|美乃滋|沙拉醬|凱撒|胡麻|千島|麻醬|優格|堅果|核桃|杏仁|腰果|花生|芝麻|油|炒|煎|炸|酥|派|塔|蛋糕|三明治|鬆餅|冰淇淋|巧克力|奶蓋|奶茶|拿鐵|鮮奶|牛奶|豆漿|豆奶|燕麥奶|椰奶|防彈|可頌|千層|肉燥|滷汁|奶精|歐蕾|卡布|摩卡|瑪奇朵)/;
+        const UNSWEETENED_ZERO_CAL_DRINK_REGEX = /(無糖|黑咖啡|美式|濃縮咖啡|氣泡水|礦泉水|白開水|冷泡茶)/;
+        const MILK_COFFEE_SOY_REGEX = /(卡布奇諾|拿鐵|歐蕾|鮮奶|牛奶|豆漿|豆奶|鮮奶茶)/;
+        const PLAIN_EGG_REGEX = /(水煮蛋|茶葉蛋|溫泉蛋|溏心蛋|蒸蛋|白煮蛋)/;
+        const LEAN_PROTEIN_REGEX = /(雞胸|舒肥雞|水煮雞|蛋白|鯛魚|鱈魚|鱸魚|蝦仁|白蝦|草蝦|花枝|透抽|中卷|小卷|干貝|蛤蜊|蚵仔|嫩豆腐|板豆腐|中華豆腐|毛豆)/;
+        const PLAIN_CARB_REGEX = /(白飯|糙米飯|紫米飯|五穀飯|十穀飯|蒸地瓜|烤地瓜|地瓜|番薯|水煮馬鈴薯|白麵|清麵|陽春麵|烏龍麵|冬粉|米粉|白饅頭|吐司)/;
+        const PLAIN_VEG_REGEX = /(燙青菜|水煮青菜|水煮花椰菜|清蒸蔬菜|生菜|小黃瓜|大番茄|高麗菜|青江菜|空心菜|地瓜葉|菠菜|花椰菜|秋葵|菇|木耳|筍)/;
+        const HIGH_FAT_EXCLUSION_REGEX = /(酪梨|牛油果|榴槤|椰子|橄欖|鮮奶油|奶油|起司|乳酪|芝士|美乃滋|沙拉醬|凱撒|胡麻|千島|麻醬|優格|堅果|核桃|杏仁|腰果|花生|芝麻|油|炒|煎|炸|酥|脆皮|派|塔|蛋糕|三明治|鬆餅|冰淇淋|巧克力|奶蓋|奶茶|拿鐵|鮮奶|牛奶|豆漿|豆奶|燕麥奶|椰奶|防彈|可頌|千層|肉燥|滷汁|奶精|歐蕾|卡布|摩卡|瑪奇朵|焗烤|培根|五花|雞腿|鮭魚|鯖魚|秋刀魚|三杯|糖醋|蛋餅|蔥油餅|蘿蔔糕|油飯|滷肉|拌麵)/;
+        const MILK_EXTRA_FAT_REGEX = /(奶蓋|鮮奶油|奶油|起司|摩卡|巧克力|焦糖|榛果|珍珠|波霸|布丁|奶精|防彈|椰奶|冰淇淋)/;
+        const EGG_COOKED_OIL_REGEX = /(煎|炒|荷包|歐姆|玉子燒|炸|蛋沙拉|美乃滋|肉燥|皮蛋豆腐)/;
+        const COOKED_VEG_HEAVY_REGEX = /(炸|酥|焗烤|起司|奶油|麻醬|美乃滋|凱撒|培根|五花|扣肉)/;
         const ALCOHOL_FOOD_REGEX = /(啤酒|紅酒|白酒|清酒|威士忌|高粱|調酒|燒酒|梅酒|酒精|沙瓦|氣泡酒)/;
         const ZERO_CAL_SWEETENER_REGEX = /(零卡|0卡|無糖|代糖|赤藻糖醇|纖維|膳食纖維|寒天|zero)/i;
 
@@ -3318,6 +3375,96 @@
             }
         }
 
+        function applyCategoryGuardsClient(item) {
+            const round1 = (v) => Math.max(0, Math.round((Number(v) || 0) * 10) / 10);
+            const clampMacro = (cur, maxAllowed, fallbackTarget = null) => {
+                if (cur <= maxAllowed) return { val: cur, adjusted: false };
+                const next = fallbackTarget !== null ? Math.min(cur, fallbackTarget) : maxAllowed;
+                return { val: round1(next), adjusted: true };
+            };
+            const { name, category, amount } = item;
+            const ref = amount > 0 ? amount : 150;
+            let { protein, fat, carbs, calories } = item;
+            let adjusted = false;
+
+            const hasHighFatCue = HIGH_FAT_EXCLUSION_REGEX.test(name);
+            const isAlcohol = ALCOHOL_FOOD_REGEX.test(name);
+
+            if (!hasHighFatCue && (category === 'fresh_fruit' || LOW_FAT_FRUIT_REGEX.test(name))) {
+                const f = clampMacro(fat, round1(Math.max(0.5, ref * 0.005)), Math.max(0.2, ref * 0.0025));
+                const p = clampMacro(protein, round1(Math.max(2.5, ref * 0.025)));
+                const c = clampMacro(carbs, round1(Math.max(25, ref * (DRIED_FRUIT_REGEX.test(name) ? 0.85 : 0.35))));
+                if (f.adjusted || p.adjusted || c.adjusted) { fat = f.val; protein = p.val; carbs = c.val; adjusted = true; }
+            } else if (!hasHighFatCue && ZERO_FAT_DRINK_REGEX.test(name)) {
+                if (fat > 0.5) { fat = 0; adjusted = true; }
+                if (protein > 1.5) { protein = 0; adjusted = true; }
+                if (UNSWEETENED_ZERO_CAL_DRINK_REGEX.test(name) && !/(運動飲料|舒跑|寶礦力|沙士|可樂|雪碧|蘋果西打|含糖|微糖|半糖|全糖|蜂蜜|檸檬蜜)/.test(name)) {
+                    if (carbs > 2) { carbs = 0.5; adjusted = true; }
+                }
+            } else if (MILK_COFFEE_SOY_REGEX.test(name) && !MILK_EXTRA_FAT_REGEX.test(name)) {
+                const f = clampMacro(fat, round1(Math.max(4.5, ref * 0.042)));
+                const p = clampMacro(protein, round1(Math.max(5.0, ref * 0.05)));
+                const c = clampMacro(carbs, round1(Math.max(10, ref * (/無糖/.test(name) ? 0.065 : 0.14))));
+                if (f.adjusted || p.adjusted || c.adjusted) { fat = f.val; protein = p.val; carbs = c.val; adjusted = true; }
+            } else if (PLAIN_EGG_REGEX.test(name) && !EGG_COOKED_OIL_REGEX.test(name)) {
+                const f = clampMacro(fat, round1(Math.max(6.5, ref * 0.125)));
+                const p = clampMacro(protein, round1(Math.max(8.5, ref * 0.155)));
+                const c = clampMacro(carbs, round1(Math.max(2.5, ref * 0.035)));
+                if (f.adjusted || p.adjusted || c.adjusted) { fat = f.val; protein = p.val; carbs = c.val; adjusted = true; }
+            } else if (!hasHighFatCue && (category === 'plain_veg' || (PLAIN_VEG_REGEX.test(name) && /(燙|水煮|清蒸|生菜|生食|涼拌無油)/.test(name)))) {
+                const f = clampMacro(fat, round1(Math.max(0.6, ref * 0.006)), Math.max(0.2, ref * 0.003));
+                const p = clampMacro(protein, round1(Math.max(4.5, ref * 0.05)));
+                const c = clampMacro(carbs, round1(Math.max(15, ref * 0.16)));
+                if (f.adjusted || p.adjusted || c.adjusted) { fat = f.val; protein = p.val; carbs = c.val; adjusted = true; }
+            } else if (category === 'cooked_veg' && !COOKED_VEG_HEAVY_REGEX.test(name)) {
+                const f = clampMacro(fat, round1(Math.max(10, ref * 0.12)));
+                const p = clampMacro(protein, round1(Math.max(6, ref * 0.07)));
+                const c = clampMacro(carbs, round1(Math.max(18, ref * 0.2)));
+                if (f.adjusted || p.adjusted || c.adjusted) { fat = f.val; protein = p.val; carbs = c.val; adjusted = true; }
+            } else if (!hasHighFatCue && (category === 'plain_carb' || PLAIN_CARB_REGEX.test(name))) {
+                const isToast = /吐司/.test(name);
+                const f = clampMacro(fat, round1(Math.max(isToast ? 3.5 : 1.5, ref * (isToast ? 0.05 : 0.018))), Math.max(0.5, ref * (isToast ? 0.035 : 0.008)));
+                const p = clampMacro(protein, round1(Math.max(10, ref * 0.13)));
+                const c = clampMacro(carbs, round1(Math.max(40, ref * (isToast ? 0.6 : 0.45))));
+                if (f.adjusted || p.adjusted || c.adjusted) { fat = f.val; protein = p.val; carbs = c.val; adjusted = true; }
+            } else if (!hasHighFatCue && (category === 'protein_lean' || LEAN_PROTEIN_REGEX.test(name))) {
+                const isSoy = /(豆腐|毛豆)/.test(name);
+                const f = clampMacro(fat, round1(Math.max(isSoy ? 5.5 : 4.5, ref * (isSoy ? 0.065 : 0.048))));
+                const p = clampMacro(protein, round1(Math.max(25, ref * 0.36)));
+                const c = clampMacro(carbs, round1(Math.max(isSoy ? 12 : 6, ref * (isSoy ? 0.12 : 0.08))));
+                if (f.adjusted || p.adjusted || c.adjusted) { fat = f.val; protein = p.val; carbs = c.val; adjusted = true; }
+            } else if (category === 'high_fat_fruit') {
+                const f = clampMacro(fat, round1(Math.max(25, ref * 0.36)));
+                const p = clampMacro(protein, round1(Math.max(5, ref * 0.06)));
+                if (f.adjusted || p.adjusted) { fat = f.val; protein = p.val; adjusted = true; }
+            } else if (category === 'protein_medium_fat') {
+                const f = clampMacro(fat, round1(Math.max(25, ref * 0.45)));
+                const p = clampMacro(protein, round1(Math.max(28, ref * 0.36)));
+                if (f.adjusted || p.adjusted) { fat = f.val; protein = p.val; adjusted = true; }
+            } else if (category === 'snack_bakery') {
+                const f = clampMacro(fat, round1(Math.max(30, ref * 0.48)));
+                if (f.adjusted) { fat = f.val; adjusted = true; }
+            }
+
+            if (amount >= 50) {
+                const macroSum = protein + fat + carbs;
+                if (macroSum > amount * 1.05) {
+                    const scale = amount / macroSum;
+                    protein = round1(protein * scale);
+                    fat = round1(fat * scale);
+                    carbs = round1(carbs * scale);
+                    adjusted = true;
+                }
+            }
+
+            const atwater = Math.round(protein * 4 + fat * 9 + carbs * 4);
+            if (!isAlcohol && (adjusted || atwater > 0)) {
+                const diffRatio = calories > 0 ? Math.abs(calories - atwater) / Math.max(calories, atwater) : 1;
+                if (adjusted || calories === 0 || diffRatio > 0.15) calories = atwater;
+            }
+            return { ...item, protein, fat, carbs, calories };
+        }
+
         function sanitizeAndReconcileFoodClient(parsed, userHint = '') {
             const round1 = (v) => Math.max(0, Math.round((Number(v) || 0) * 10) / 10);
             const sourceType = ['food_photo', 'beverage_photo', 'nutrition_label'].includes(parsed?.sourceType)
@@ -3337,37 +3484,14 @@
                 const category = String(it?.category || 'mixed_dish');
                 const amount = Math.max(0, Math.round(Number(it?.amount ?? it?.grams) || 0));
                 const unit = it?.unit === 'ml' || category === 'beverage' ? 'ml' : 'g';
-                const refAmount = amount > 0 ? amount : 150;
-                const protein = round1(it?.protein);
-                let fat = round1(it?.fat);
-                const carbs = round1(it?.carbs);
-                let calories = Math.max(0, Math.round(Number(it?.calories) || 0));
-
-                if (!isLabel) {
-                    const itemHasHighFatCue = HIGH_FAT_EXCLUSION_REGEX.test(name);
-                    const itemIsAlcohol = ALCOHOL_FOOD_REGEX.test(name);
-                    let fatCapped = false;
-
-                    if (!itemHasHighFatCue && (category === 'fresh_fruit' || LOW_FAT_FRUIT_REGEX.test(name))) {
-                        const maxFruitFat = round1(Math.max(0.5, refAmount * 0.005));
-                        if (fat > maxFruitFat) { fat = round1(Math.min(fat, Math.max(0.2, refAmount * 0.0025))); fatCapped = true; }
-                    } else if (!itemHasHighFatCue && ZERO_FAT_DRINK_REGEX.test(name)) {
-                        if (fat > 0.5) { fat = 0; fatCapped = true; }
-                    } else if (!itemHasHighFatCue && category === 'plain_veg') {
-                        const maxVegFat = round1(Math.max(0.5, refAmount * 0.006));
-                        if (fat > maxVegFat) { fat = round1(Math.min(fat, Math.max(0.2, refAmount * 0.003))); fatCapped = true; }
-                    } else if (!itemHasHighFatCue && category === 'plain_carb') {
-                        const maxCarbFat = round1(Math.max(1.5, refAmount * 0.015));
-                        if (fat > maxCarbFat) { fat = round1(Math.min(fat, Math.max(0.5, refAmount * 0.008))); fatCapped = true; }
-                    }
-
-                    const atwater = Math.round(protein * 4 + fat * 9 + carbs * 4);
-                    if (!itemIsAlcohol && (fatCapped || atwater > 0)) {
-                        const diffRatio = calories > 0 ? Math.abs(calories - atwater) / Math.max(calories, atwater) : 1;
-                        if (fatCapped || calories === 0 || diffRatio > 0.15) calories = atwater;
-                    }
-                }
-                return { name, category, amount, unit, protein, fat, carbs, calories };
+                const baseItem = {
+                    name, category, amount, unit,
+                    protein: round1(it?.protein),
+                    fat: round1(it?.fat),
+                    carbs: round1(it?.carbs),
+                    calories: Math.max(0, Math.round(Number(it?.calories) || 0))
+                };
+                return isLabel ? baseItem : applyCategoryGuardsClient(baseItem);
             }).filter(Boolean);
 
             let protein = round1(parsed?.protein);
@@ -3393,10 +3517,18 @@
                     fat = round1(cleanedItems.reduce((s, it) => s + it.fat, 0));
                     carbs = round1(cleanedItems.reduce((s, it) => s + it.carbs, 0));
                     calories = Math.round(cleanedItems.reduce((s, it) => s + it.calories, 0));
-                } else if (LOW_FAT_FRUIT_REGEX.test(contextText) && !HIGH_FAT_EXCLUSION_REGEX.test(contextText) && fat > 2) {
-                    fat = 0.5;
-                } else if (ZERO_FAT_DRINK_REGEX.test(contextText) && !HIGH_FAT_EXCLUSION_REGEX.test(contextText) && fat > 1) {
-                    fat = 0;
+                } else {
+                    const fallbackGuarded = applyCategoryGuardsClient({
+                        name: foodName,
+                        category: sourceType === 'beverage_photo' ? 'beverage' : 'mixed_dish',
+                        amount: 0,
+                        unit: sourceType === 'beverage_photo' ? 'ml' : 'g',
+                        protein, fat, carbs, calories
+                    });
+                    protein = fallbackGuarded.protein;
+                    fat = fallbackGuarded.fat;
+                    carbs = fallbackGuarded.carbs;
+                    calories = fallbackGuarded.calories;
                 }
 
                 const totalAtwater = Math.round(protein * 4 + fat * 9 + carbs * 4);
@@ -3442,7 +3574,8 @@
                     body: JSON.stringify({
                         imageDataUrl,
                         userHint: userHint || '',
-                        model: settings.model || 'auto'
+                        model: settings.model || 'auto',
+                        knownKeyTier: getActiveKnownKeyTier()
                     })
                 });
                 const data = await resp.json().catch(() => ({}));
@@ -3459,7 +3592,11 @@
                 }
                 if ((settings.model || 'auto') === 'auto' && data.usedModel) {
                     settings.resolvedAutoModel = data.usedModel;
-                    persistSettings();
+                    if (data.keyTier) {
+                        recordResolvedKeyTier(data.keyTier);
+                    } else {
+                        persistSettings();
+                    }
                 }
                 return {
                     foodName: String(data.foodName || '辨識餐點').trim(),
@@ -3678,7 +3815,8 @@
                         intensity,
                         remark,
                         userWeightKg: weight,
-                        model: settings.model || 'auto'
+                        model: settings.model || 'auto',
+                        knownKeyTier: getActiveKnownKeyTier()
                     })
                 });
                 const data = await resp.json().catch(() => ({}));
@@ -3695,7 +3833,11 @@
                 }
                 if ((settings.model || 'auto') === 'auto' && data.usedModel) {
                     settings.resolvedAutoModel = data.usedModel;
-                    persistSettings();
+                    if (data.keyTier) {
+                        recordResolvedKeyTier(data.keyTier);
+                    } else {
+                        persistSettings();
+                    }
                 }
                 return {
                     caloriesBurned: Math.max(0, Math.round(Number(data.caloriesBurned) || 0)),

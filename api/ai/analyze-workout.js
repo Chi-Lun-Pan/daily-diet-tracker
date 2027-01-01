@@ -36,6 +36,7 @@ export async function POST(request) {
     const userWeightKg = Math.max(20, Math.min(300, Number(body.userWeightKg) || 65));
     const remark = typeof body.remark === 'string' ? body.remark.trim().slice(0, 200) : '';
     const modelPref = typeof body.model === 'string' ? body.model : 'auto';
+    const knownKeyTier = body.knownKeyTier === 'free' || body.knownKeyTier === 'paid' ? body.knownKeyTier : '';
 
     const promptText = `你是一位專業的運動生理與體能教練。請根據以下運動紀錄，精準估算本次運動消耗的熱量（kcal）：
 - 運動項目：${exerciseType}
@@ -60,14 +61,15 @@ export async function POST(request) {
       }
     };
 
-    const { data, usedModel, keySource } = await callGeminiGenerateContent(requestBody, modelPref, user.email);
+    const { data, usedModel, keySource, keyTier } = await callGeminiGenerateContent(requestBody, modelPref, user.email, { knownKeyTier });
     const parsed = extractGeminiJson(data);
 
     return jsonResponse({
       caloriesBurned: Math.max(0, Math.round(Number(parsed.caloriesBurned) || 0)),
       remark: String(parsed.remark || '').slice(0, 200),
       usedModel,
-      keySource
+      keySource,
+      keyTier
     });
   } catch (err) {
     console.error('[api/ai/analyze-workout] error:', redactSecrets(err?.message || err));

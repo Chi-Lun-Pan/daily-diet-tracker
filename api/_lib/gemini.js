@@ -23,21 +23,33 @@ const DEPRECATED_NEW_USER_MODELS = new Set([
   'gemini-2.5-flash'
 ]);
 
-const AUTO_MODEL_PRIORITY = [...FLAGSHIP_PRIORITY, ...FAST_LATEST_PRIORITY];
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{2,80}$/;
 
 const MODELS_LIST_TTL_MS = 15 * 60 * 1000; // 15 min
 const WORKING_MODEL_TTL_MS = 30 * 60 * 1000; // 30 min
+const KEY_TIER_TTL_MS = 60 * 60 * 1000; // 60 min
 const HARD_FAILURE_COOLDOWN_MS = 30 * 60 * 1000; // 30 min (limit: 0 / deprecated / 404)
 const SOFT_FAILURE_COOLDOWN_MS = 60 * 1000; // 60 sec (temporary 429 RPM / 503 / timeout)
 
 // Warm-instance per-key caches (keyed by short SHA-256 hash of apiKey, never raw key)
 const modelsListCache = new Map(); // keyId -> { models, expiresAt }
 const lastWorkingModelCache = new Map(); // keyId -> { modelId, expiresAt }
+const keyTierCache = new Map(); // keyId -> { tier: 'paid' | 'free', expiresAt }
 const modelCooldownCache = new Map(); // `${keyId}:${modelId}` -> expiresAt
 
 function getKeyCacheId(apiKey) {
   return createHash('sha256').update(String(apiKey || '')).digest('hex').slice(0, 16);
+}
+
+function isFlagshipPaidModel(modelId) {
+  return /(neon|carbon|-pro\b|-pro-)/i.test(String(modelId || ''));
+}
+
+function isFreeTierZeroQuotaError(status, rawMsg = '') {
+  return (
+    status === 429 &&
+    /free_tier|limit:\s*0/i.test(String(rawMsg || ''))
+  );
 }
 
 function normalizeEmail(email) {
@@ -155,6 +167,37 @@ export function sanitizeModelPreference(raw) {
   return MODEL_ID_REGEX.test(value) ? value : 'auto';
 }
 
+function getEffectiveKeyTier(keyId, knownKeyTier = '', forceTierProbe = false) {
+  if (forceTierProbe) {
+    keyTierCache.delete(keyId);
+    for (const p of FLAGSHIP_PRIORITY) {
+      modelCooldownCache.delete(`${keyId}:${p}`);
+    }
+    return 'unknown';
+  }
+  const cached = keyTierCache.get(keyId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.tier;
+  }
+  if (knownKeyTier === 'free' || knownKeyTier === 'paid') {
+    keyTierCache.set(keyId, { tier: knownKeyTier, expiresAt: Date.now() + KEY_TIER_TTL_MS });
+    return knownKeyTier;
+  }
+  return 'unknown';
+}
+
+function markKeyAsFreeTier(keyId) {
+  keyTierCache.set(keyId, { tier: 'free', expiresAt: Date.now() + KEY_TIER_TTL_MS });
+  const exp = Date.now() + HARD_FAILURE_COOLDOWN_MS;
+  for (const p of FLAGSHIP_PRIORITY) {
+    modelCooldownCache.set(`${keyId}:${p}`, exp);
+  }
+}
+
+function markKeyAsPaidTier(keyId) {
+  keyTierCache.set(keyId, { tier: 'paid', expiresAt: Date.now() + KEY_TIER_TTL_MS });
+}
+
 function isModelInCooldown(keyId, modelId) {
   const exp = modelCooldownCache.get(`${keyId}:${modelId}`);
   if (!exp) return false;
@@ -166,6 +209,9 @@ function isModelInCooldown(keyId, modelId) {
 }
 
 function markModelCooldown(keyId, modelId, status, rawMsg = '') {
+  if (isFlagshipPaidModel(modelId) && isFreeTierZeroQuotaError(status, rawMsg)) {
+    markKeyAsFreeTier(keyId);
+  }
   const isHard =
     status === 404 ||
     status === 403 ||
@@ -230,31 +276,41 @@ function compareNewerModelDesc(a, b) {
   };
   const diff = ver(b) - ver(a);
   if (diff !== 0) return diff;
-  // Prefer non-lite before lite at the same version
   const aLite = /lite/i.test(a) ? 1 : 0;
   const bLite = /lite/i.test(b) ? 1 : 0;
   if (aLite !== bLite) return aLite - bLite;
   return b.localeCompare(a);
 }
 
-async function resolveAutoCandidates(userEmail = '', apiKey = '') {
+async function resolveAutoCandidates(userEmail = '', apiKey = '', { knownKeyTier = '', forceTierProbe = false } = {}) {
   const keyId = getKeyCacheId(apiKey);
+  const tier = getEffectiveKeyTier(keyId, knownKeyTier, forceTierProbe);
+  const skipPaidModels = tier === 'free';
+
   const ordered = [];
   const pushUnique = (id) => {
     if (
-      id &&
-      MODEL_ID_REGEX.test(id) &&
-      !DEPRECATED_NEW_USER_MODELS.has(id) &&
-      !ordered.includes(id) &&
-      !isModelInCooldown(keyId, id)
+      !id ||
+      !MODEL_ID_REGEX.test(id) ||
+      DEPRECATED_NEW_USER_MODELS.has(id) ||
+      ordered.includes(id) ||
+      isModelInCooldown(keyId, id)
     ) {
-      ordered.push(id);
+      return;
     }
+    if (skipPaidModels && isFlagshipPaidModel(id)) return;
+    ordered.push(id);
   };
 
-  // Fast path: if we already have a verified working model for this key, hit it #1 with zero /models call
+  // Fast path: if we already have a verified working model for this key (and not force-probing), hit it #1 with zero /models call
   const cachedWorking = lastWorkingModelCache.get(keyId);
-  const hasWarmWinner = cachedWorking && Date.now() < cachedWorking.expiresAt && !isModelInCooldown(keyId, cachedWorking.modelId);
+  const hasWarmWinner =
+    !forceTierProbe &&
+    cachedWorking &&
+    Date.now() < cachedWorking.expiresAt &&
+    !isModelInCooldown(keyId, cachedWorking.modelId) &&
+    !(skipPaidModels && isFlagshipPaidModel(cachedWorking.modelId));
+
   if (hasWarmWinner) {
     pushUnique(cachedWorking.modelId);
     for (const fallback of FAST_LATEST_PRIORITY) pushUnique(fallback);
@@ -263,7 +319,7 @@ async function resolveAutoCandidates(userEmail = '', apiKey = '') {
 
   let availableIds = [];
   try {
-    const available = await listAvailableModels(userEmail);
+    const available = await listAvailableModels(userEmail, { forceRefresh: forceTierProbe });
     availableIds = available.map((m) => m.id).filter((id) => !DEPRECATED_NEW_USER_MODELS.has(id));
   } catch (err) {
     console.error('[gemini] listAvailableModels fallback:', redactSecrets(err?.message || err));
@@ -272,29 +328,39 @@ async function resolveAutoCandidates(userEmail = '', apiKey = '') {
   const availSet = new Set(availableIds);
 
   if (availSet.size > 0) {
-    // 1. Try at most 1 newest flagship/Pro model first (fails in ~0.3s if Free Tier limit:0, succeeds immediately on Paid)
-    for (const p of FLAGSHIP_PRIORITY) {
-      if (availSet.has(p) && !isModelInCooldown(keyId, p)) {
-        pushUnique(p);
-        break;
+    // 1. Only probe Paid/Flagship models if key is NOT known to be Free Tier!
+    if (!skipPaidModels) {
+      const maxFlagship = tier === 'paid' ? 2 : 1; // Unknown tier: 1 quick probe (~0.3s); confirmed paid: top 2
+      let added = 0;
+      for (const p of FLAGSHIP_PRIORITY) {
+        if (availSet.has(p) && !isModelInCooldown(keyId, p)) {
+          pushUnique(p);
+          added++;
+          if (added >= maxFlagship) break;
+        }
       }
     }
-    // 2. Curated newest fast & lite models (Hydrogen, 3.8-flash, 3.5-flash, 3.5-flash-lite, 2.5-flash-lite)
+    // 2. Curated newest fast & lite models (immediately first when Free Tier!)
     for (const f of FAST_LATEST_PRIORITY) {
       if (availSet.has(f)) pushUnique(f);
     }
-    // 3. All discovered flash / hydrogen / lite models sorted newest version first
+    // 3. All discovered fast/lite models sorted newest version first
     const discoveredFast = availableIds
       .filter((id) => /(hydrogen|flash|lite)/i.test(id))
       .sort(compareNewerModelDesc);
     for (const id of discoveredFast) pushUnique(id);
 
-    // 4. Remaining flagship/Pro models as backup
-    for (const id of availableIds.filter((x) => /(neon|carbon|pro)/i.test(x)).sort(compareNewerModelDesc)) {
-      pushUnique(id);
+    // 4. Paid backup only if NOT Free Tier
+    if (!skipPaidModels) {
+      for (const id of availableIds.filter((x) => isFlagshipPaidModel(x)).sort(compareNewerModelDesc)) {
+        pushUnique(id);
+      }
     }
   } else {
-    for (const id of AUTO_MODEL_PRIORITY) pushUnique(id);
+    if (!skipPaidModels) {
+      pushUnique(FLAGSHIP_PRIORITY[0]);
+    }
+    for (const id of FAST_LATEST_PRIORITY) pushUnique(id);
   }
 
   if (ordered.length === 0) {
@@ -307,10 +373,9 @@ function buildModelRequestBody(requestBody, modelId, thinkingMode = 'auto') {
   if (thinkingMode === 'none') return requestBody;
   if (requestBody?.generationConfig?.thinkingConfig) return requestBody;
 
-  // Gemini 3.x & 4.x models use thinkingLevel ('minimal' / 'low'); Gemini 2.5 uses thinkingBudget
   const isGen3Or4 = /(gemini-3|gemini-4)/i.test(modelId);
   const isGen25 = /gemini-2\.5/i.test(modelId);
-  const isProOrFlagship = /(pro|neon|carbon)/i.test(modelId);
+  const isProOrFlagship = isFlagshipPaidModel(modelId);
 
   if (isGen3Or4) {
     const level = thinkingMode === 'low' || isProOrFlagship ? 'low' : 'minimal';
@@ -336,7 +401,8 @@ function buildModelRequestBody(requestBody, modelId, thinkingMode = 'auto') {
   return requestBody;
 }
 
-export async function callGeminiGenerateContent(requestBody, modelPreference = 'auto', userEmail = '') {
+export async function callGeminiGenerateContent(requestBody, modelPreference = 'auto', userEmail = '', options = {}) {
+  const { knownKeyTier = '', forceTierProbe = false } = options || {};
   const { apiKey, keySource } = resolveServerGeminiKey(userEmail);
   if (!apiKey) {
     throw new Error('伺服器尚未設定此帳號對應的 GEMINI_API_KEY 環境變數，請先於 Vercel Dashboard 新增');
@@ -344,10 +410,17 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
 
   const keyId = getKeyCacheId(apiKey);
   const pref = sanitizeModelPreference(modelPreference);
-  const candidates = pref === 'auto' ? await resolveAutoCandidates(userEmail, apiKey) : [pref];
+  const candidates = pref === 'auto'
+    ? await resolveAutoCandidates(userEmail, apiKey, { knownKeyTier, forceTierProbe })
+    : [pref];
   const errors = [];
 
   for (const modelId of candidates) {
+    // If a prior flagship probe in this same loop already revealed Free Tier, skip any remaining paid models instantly!
+    if (pref === 'auto' && keyTierCache.get(keyId)?.tier === 'free' && isFlagshipPaidModel(modelId)) {
+      continue;
+    }
+
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
     const isLite = /lite/i.test(modelId);
     const timeoutMs = isLite ? 22000 : 28000;
@@ -368,7 +441,6 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
     try {
       let res = await sendOnce('auto');
 
-      // If a model rejects thinkingLevel/thinkingConfig with HTTP 400, gracefully step down thinkingMode
       if (res.status === 400) {
         const errJson = await res.json().catch(() => ({}));
         const msg400 = errJson?.error?.message || '';
@@ -390,10 +462,14 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
 
       if (res.ok) {
         const data = await res.json();
+        if (isFlagshipPaidModel(modelId)) {
+          markKeyAsPaidTier(keyId);
+        }
         if (pref === 'auto') {
           lastWorkingModelCache.set(keyId, { modelId, expiresAt: Date.now() + WORKING_MODEL_TTL_MS });
         }
-        return { data, usedModel: modelId, keySource };
+        const detectedTier = keyTierCache.get(keyId)?.tier || (isFlagshipPaidModel(modelId) ? 'paid' : 'free');
+        return { data, usedModel: modelId, keySource, keyTier: detectedTier };
       }
 
       const errJson = await res.json().catch(() => ({}));
