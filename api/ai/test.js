@@ -17,11 +17,11 @@ export async function POST(request) {
 
     const requestBody = {
       contents: [{ parts: [{ text: 'Reply with OK' }] }],
-      generationConfig: { maxOutputTokens: 8 }
+      generationConfig: { maxOutputTokens: 16 }
     };
 
-    const { usedModel } = await callGeminiGenerateContent(requestBody, modelPref);
-    return jsonResponse({ ok: true, usedModel });
+    const { usedModel, keySource } = await callGeminiGenerateContent(requestBody, modelPref, user.email);
+    return jsonResponse({ ok: true, usedModel, keySource });
   } catch (err) {
     console.error('[api/ai/test] error:', redactSecrets(err?.message || err));
     return jsonResponse({ error: redactSecrets(err?.message || '後端 AI 連線測試失敗') }, 500);

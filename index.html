@@ -817,9 +817,9 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div class="sm:col-span-2">
                                 <label for="photoDescriptionInput" class="block text-xs font-medium text-slate-600 mb-1">
-                                    📝 補充描述餐點品項／份量（選填，提升 AI 準確度）
+                                    📝 補充描述餐點／飲品／營養標示（選填，提升 AI 準確度）
                                 </label>
-                                <input type="text" id="photoDescriptionInput" placeholder="例如：舒肥雞胸肉約 150g、無糖豆漿 300ml、少油沒淋醬..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <input type="text" id="photoDescriptionInput" placeholder="可拍餐點、飲料或營養標示；可補如：微糖去冰、只喝半瓶、雞胸150g..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                             </div>
                             <div>
                                 <label for="photoPortionSelect" class="block text-xs font-medium text-slate-600 mb-1">
@@ -1093,7 +1093,7 @@
                     <label class="block text-xs font-semibold text-slate-600">AI 連線來源模式</label>
                     <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
                         <button type="button" id="aiModeServerBtn" onclick="setModalAiSourceMode('server')" class="py-2 px-2.5 rounded-lg bg-white text-emerald-700 shadow-sm transition">
-                            🛡️ 雲端共用 AI（預設）
+                            🛡️ 雲端帳號綁定 AI（預設）
                         </button>
                         <button type="button" id="aiModePersonalBtn" onclick="setModalAiSourceMode('personal')" class="py-2 px-2.5 rounded-lg text-slate-600 hover:text-slate-800 transition">
                             🔑 使用我自己的 Key
@@ -1104,11 +1104,11 @@
                 <!-- Cloud Backend Mode Status Panel (shown when Vercel backend mode + server mode selected) -->
                 <div id="backendAiStatusPanel" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">🛡️ 雲端安全後端模式（免填 Key）</span>
+                        <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">🛡️ 雲端安全後端模式（自動對應帳號 Key）</span>
                         <span id="backendServerKeyBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">檢查中...</span>
                     </div>
-                    <p class="text-xs text-emerald-900/80 leading-relaxed">
-                        使用存放於 <strong>Vercel 伺服器</strong>的共用 Gemini API Key，全程不經由瀏覽器傳輸；若想使用個人 API 額度，可點擊上方切換為「🔑 使用我自己的 Key」。
+                    <p id="backendAiStatusDesc" class="text-xs text-emerald-900/80 leading-relaxed">
+                        登入 Google 後，後端會優先使用<strong>該帳號專屬綁定的 Gemini API Key</strong>（若未單獨綁定則使用共用 Key），並預設優先啟用 <strong>Pro 版本模型</strong>；全程不經過瀏覽器傳輸。
                     </p>
                     <div id="backendAuthStatusRow" class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-emerald-200/70 text-xs"></div>
                 </div>
@@ -1136,7 +1136,7 @@
                         </button>
                     </div>
                     <select id="settingModel" onchange="onSettingModelChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <option value="auto">✨ 自動挑選最佳可用模型（預設，免自選）</option>
+                        <option value="auto">✨ 自動挑選 Pro 優先模型（預設：優先 Gemini Pro，遇限額自動備援）</option>
                         <optgroup label="Gemini 4 系列">
                             <option value="gemini-4-neon">gemini-4-neon（Gemini 4 Neon：旗艦高精度）</option>
                             <option value="gemini-4-carbon">gemini-4-carbon（Gemini 4 Carbon：深度推理）</option>
@@ -1630,6 +1630,7 @@
             resolvedAutoModel: '',
             resolvedAutoKeyTail: '',
             autoModelDefaultMigrated: true,
+            proPriorityMigrated: true,
             autoAnalyze: true,
             goalCalories: 2000,
             goalProtein: 120,
@@ -1653,6 +1654,8 @@
             backendMode: false,
             googleClientId: '',
             hasServerKey: false,
+            userKeySource: 'none',
+            hasUserDedicatedKey: false,
             hasSessionSecret: false,
             hasAllowedEmails: false,
             user: null,
@@ -2080,6 +2083,14 @@
                         settings.autoModelDefaultMigrated = true;
                         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
                     }
+                    if (!parsed.proPriorityMigrated) {
+                        // Reset cached Flash auto-resolution once so Pro-first priority takes effect immediately
+                        if (settings.model === 'auto') {
+                            settings.resolvedAutoModel = '';
+                        }
+                        settings.proPriorityMigrated = true;
+                        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+                    }
                 }
                 if (settings.apiKeySessionOnly) {
                     settings.apiKey = sessionStorage.getItem(SESSION_API_KEY_STORAGE) || '';
@@ -2337,6 +2348,8 @@
                         backendMode: true,
                         googleClientId: String(data.googleClientId || ''),
                         hasServerKey: Boolean(data.hasServerKey),
+                        userKeySource: String(data.userKeySource || 'none'),
+                        hasUserDedicatedKey: Boolean(data.hasUserDedicatedKey),
                         hasSessionSecret: Boolean(data.hasSessionSecret),
                         hasAllowedEmails: Boolean(data.hasAllowedEmails),
                         user: data.user || null,
@@ -2345,6 +2358,7 @@
                     renderAuthHeaderSlot();
                     updateSettingsUI();
                     updateBackendFooterNote();
+                    updateBackendAiModalPanel();
                 } else {
                     backendConfig.checked = true;
                 }
@@ -2490,10 +2504,9 @@
                 }
                 backendConfig.user = data.user;
                 closeGoogleLoginModal();
-                renderAuthHeaderSlot();
-                updateSettingsUI();
-                updateBackendAiModalPanel();
-                showToast(`歡迎回來，${data.user.name || data.user.email}！已啟用安全 AI 連線`, 'success');
+                await initBackendAuth();
+                const keyTag = backendConfig.hasUserDedicatedKey ? '（已啟用你的專屬後端 Key）' : '（已啟用雲端後端 Key）';
+                showToast(`歡迎回來，${data.user.name || data.user.email}！${keyTag}`, 'success');
             } catch (err) {
                 if (errEl) {
                     errEl.textContent = `❌ ${err.message}`;
@@ -2511,6 +2524,8 @@
                 });
             } catch {}
             backendConfig.user = null;
+            backendConfig.userKeySource = 'none';
+            backendConfig.hasUserDedicatedKey = false;
             if (window.google && window.google.accounts && window.google.accounts.id) {
                 try { window.google.accounts.id.disableAutoSelect(); } catch {}
             }
@@ -2557,12 +2572,15 @@
             if (!usingServer) return;
 
             if (keyBadge) {
-                if (backendConfig.hasServerKey) {
+                if (backendConfig.user && backendConfig.hasUserDedicatedKey) {
+                    keyBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-600 text-white';
+                    keyBadge.textContent = '🔑 個人專屬 Key · Pro 優先';
+                } else if (backendConfig.hasServerKey) {
                     keyBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white';
-                    keyBadge.textContent = '✅ 伺服器 Key 已就緒';
+                    keyBadge.textContent = '🛡️ 共用後端 Key · Pro 優先';
                 } else {
                     keyBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
-                    keyBadge.textContent = '⚠️ 未設定 GEMINI_API_KEY';
+                    keyBadge.textContent = '⚠️ 未設定後端 Key';
                 }
             }
 
@@ -2640,19 +2658,20 @@
             if (sel === 'auto') {
                 hint.classList.remove('hidden');
                 if (isModalUsingServerAi()) {
+                    const keySourceNote = backendConfig.hasUserDedicatedKey ? '個人專屬 Key' : '雲端共用 Key';
                     if (settings.resolvedAutoModel) {
-                        hint.textContent = `🤖 自動模式：後端最近使用 ${settings.resolvedAutoModel}（遇額度限制將自動切換備援）。`;
+                        hint.textContent = `🤖 Pro 優先自動模式（${keySourceNote}）：最近使用 ${settings.resolvedAutoModel}（遇額度限制自動切換備援）。`;
                     } else {
-                        hint.textContent = '🤖 自動模式：Vercel 後端將自動挑選最穩定可用的 Gemini 模型，免手動選擇。';
+                        hint.textContent = `🤖 Pro 優先自動模式（${keySourceNote}）：優先啟用 Gemini Pro 模型進行高精度辨識，遇額度限制自動備援。`;
                     }
                     return;
                 }
                 const keyNow = (document.getElementById('settingApiKey')?.value || settings.apiKey || '').trim();
                 const sameKey = keyNow && settings.resolvedAutoKeyTail && keyNow.slice(-6) === settings.resolvedAutoKeyTail;
                 if (sameKey && settings.resolvedAutoModel) {
-                    hint.textContent = `🤖 自動模式：目前已自動選用 ${settings.resolvedAutoModel}（遇額度限制將自動切換備援）。`;
+                    hint.textContent = `🤖 Pro 優先自動模式：目前已自動選用 ${settings.resolvedAutoModel}（遇額度限制自動切換備援）。`;
                 } else {
-                    hint.textContent = '🤖 自動模式：系統將依你的 API Key 自動挑選最穩定可用的模型，免手動選擇。';
+                    hint.textContent = '🤖 Pro 優先自動模式：系統將優先挑出你方案可用的 Gemini Pro 模型，免手動選擇。';
                 }
             } else {
                 hint.classList.add('hidden');
@@ -2828,9 +2847,9 @@
         }
 
         // ============================================================
-        // 6. Image Compression Utility
+        // 6. Image Compression Utility (Higher resolution for crisp nutrition label OCR)
         // ============================================================
-        function compressImageFile(file, maxDimension = 900, quality = 0.82) {
+        function compressImageFile(file, maxDimension = 1400, quality = 0.88) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onerror = () => reject(new Error('無法讀取圖片檔案'));
@@ -2857,7 +2876,11 @@
                         ctx.fillStyle = '#ffffff';
                         ctx.fillRect(0, 0, w, h);
                         ctx.drawImage(img, 0, 0, w, h);
-                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        // Keep comfortably under backend payload guard while preserving sharp label text
+                        if (dataUrl.length > 2.2 * 1024 * 1024) {
+                            dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                        }
                         resolve({ dataUrl, width: w, height: h });
                     };
                     img.src = e.target.result;
@@ -2870,14 +2893,14 @@
         // 7. Gemini API Integration (with Smart Auto-Model Selection & Fallback)
         // ============================================================
         const AUTO_MODEL_PRIORITY = [
-            'gemini-2.5-flash',
-            'gemini-2.5-flash-lite',
-            'gemini-2.0-flash',
-            'gemini-4-hydrogen',
-            'gemini-4-neon',
             'gemini-2.5-pro',
             'gemini-3.1-pro-preview',
-            'gemini-4-carbon'
+            'gemini-3-pro-preview',
+            'gemini-4-neon',
+            'gemini-4-carbon',
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite',
+            'gemini-2.0-flash'
         ];
         let cachedAutoModelsList = null;
         let cachedAutoModelsKeyTail = '';
@@ -2935,11 +2958,12 @@
             }
 
             if (availableIds.length > 0) {
-                // First add priority models that exist for this key
+                // First add Pro-first priority models that exist for this key
                 AUTO_MODEL_PRIORITY.forEach(p => {
                     if (availableIds.includes(p)) addCandidate(p);
                 });
-                // Then any other flash models, then remaining general gemini models
+                // Then any other Pro models, then Flash models as graceful fallback
+                availableIds.filter(id => /pro/i.test(id)).forEach(addCandidate);
                 availableIds.filter(id => /flash/i.test(id)).forEach(addCandidate);
                 availableIds.forEach(addCandidate);
             } else {
@@ -3010,6 +3034,8 @@
                     const data = await resp.json().catch(() => ({}));
                     if (resp.status === 401) {
                         backendConfig.user = null;
+            backendConfig.userKeySource = 'none';
+            backendConfig.hasUserDedicatedKey = false;
                         renderAuthHeaderSlot();
                         updateSettingsUI();
                         updateBackendAiModalPanel();
@@ -3114,6 +3140,8 @@
                     const data = await resp.json().catch(() => ({}));
                     if (resp.status === 401) {
                         backendConfig.user = null;
+            backendConfig.userKeySource = 'none';
+            backendConfig.hasUserDedicatedKey = false;
                         renderAuthHeaderSlot();
                         updateSettingsUI();
                         updateBackendAiModalPanel();
@@ -3128,9 +3156,10 @@
                         updateAutoModelHintText();
                     }
                     resultEl.className = 'text-xs text-emerald-600 font-semibold';
+                    const srcLabel = data.keySource === 'user_dedicated' ? '個人專屬後端 Key' : '共用後端 Key';
                     resultEl.textContent = model === 'auto'
-                        ? `✅ 後端自動挑選成功！使用：${data.usedModel}`
-                        : `✅ 後端連線成功 (${data.usedModel})`;
+                        ? `✅ 連線成功（${srcLabel} · ${data.usedModel}）`
+                        : `✅ 連線成功（${srcLabel} · ${data.usedModel}）`;
                 } catch (err) {
                     resultEl.className = 'text-xs text-red-600 font-medium';
                     resultEl.textContent = `❌ 失敗：${err.message}`;
@@ -3174,6 +3203,149 @@
             }
         }
 
+        const LOW_FAT_FRUIT_REGEX = /(柿子|甜柿|水柿|柿餅|橘子|柑橘|茂谷柑|椪柑|柳丁|柳橙|香吉士|葡萄柚|柚子|文旦|蘋果|香蕉|芭樂|番石榴|木瓜|蓮霧|水梨|梨子|水蜜桃|桃子|李子|西瓜|哈密瓜|香瓜|洋香瓜|葡萄|奇異果|草莓|藍莓|芒果|鳳梨|火龍果|百香果|釋迦|棗子|櫻桃|龍眼|荔枝|楊桃|枇杷|小番茄|聖女番茄)/;
+        const ZERO_FAT_DRINK_REGEX = /(美式|黑咖啡|濃縮咖啡|冰美式|熱美式|綠茶|紅茶|烏龍茶|青茶|麥茶|玄米茶|普洱茶|花茶|四季春|金萱|包種|氣泡水|礦泉水|白開水|無糖茶|冷泡茶|運動飲料|舒跑|寶礦力|沙士|可樂|雪碧|蘋果西打)/;
+        const HIGH_FAT_EXCLUSION_REGEX = /(酪梨|牛油果|榴槤|椰子|橄欖|鮮奶油|奶油|起司|乳酪|芝士|美乃滋|沙拉醬|凱撒|胡麻|千島|麻醬|優格|堅果|核桃|杏仁|腰果|花生|芝麻|油|炒|煎|炸|酥|派|塔|蛋糕|三明治|鬆餅|冰淇淋|巧克力|奶蓋|奶茶|拿鐵|鮮奶|牛奶|豆漿|豆奶|燕麥奶|椰奶|防彈|可頌|千層|肉燥|滷汁|奶精|歐蕾|卡布|摩卡|瑪奇朵)/;
+        const ALCOHOL_FOOD_REGEX = /(啤酒|紅酒|白酒|清酒|威士忌|高粱|調酒|燒酒|梅酒|酒精|沙瓦|氣泡酒)/;
+        const ZERO_CAL_SWEETENER_REGEX = /(零卡|0卡|無糖|代糖|赤藻糖醇|纖維|膳食纖維|寒天|zero)/i;
+
+        function extractGeminiJsonClient(data) {
+            const candidate = data?.candidates?.[0];
+            const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+            const textParts = parts
+                .filter(p => !p?.thought && typeof p?.text === 'string' && p.text.trim())
+                .map(p => p.text.trim());
+            const fallbackParts = textParts.length > 0
+                ? textParts
+                : parts.filter(p => typeof p?.text === 'string' && p.text.trim()).map(p => p.text.trim());
+            const rawText = fallbackParts.join('\n').trim();
+            if (!rawText) {
+                throw new Error('AI 未回傳有效結果，請稍後再試');
+            }
+            const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+            try {
+                return JSON.parse(cleaned);
+            } catch {
+                const firstBrace = cleaned.indexOf('{');
+                const lastBrace = cleaned.lastIndexOf('}');
+                if (firstBrace !== -1 && lastBrace > firstBrace) {
+                    return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+                }
+                throw new Error('AI 回傳格式無法解析，請再試一次');
+            }
+        }
+
+        function sanitizeAndReconcileFoodClient(parsed, userHint = '') {
+            const round1 = (v) => Math.max(0, Math.round((Number(v) || 0) * 10) / 10);
+            const sourceType = ['food_photo', 'beverage_photo', 'nutrition_label'].includes(parsed?.sourceType)
+                ? parsed.sourceType
+                : 'food_photo';
+            const isLabel = sourceType === 'nutrition_label';
+            const foodName = String(parsed?.foodName || (isLabel ? '包裝食品／飲品（依營養標示）' : '辨識餐點')).trim().slice(0, 80);
+            const labelInfo = String(parsed?.labelInfo || '').trim().slice(0, 120);
+            const rawRemark = String(parsed?.remark || '').trim();
+            const contextText = `${foodName} ${labelInfo} ${rawRemark} ${userHint || ''}`;
+            const hasAlcohol = ALCOHOL_FOOD_REGEX.test(contextText);
+
+            const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+            const cleanedItems = rawItems.map((it) => {
+                const name = String(it?.name || '').trim().slice(0, 40);
+                if (!name) return null;
+                const category = String(it?.category || 'mixed_dish');
+                const amount = Math.max(0, Math.round(Number(it?.amount ?? it?.grams) || 0));
+                const unit = it?.unit === 'ml' || category === 'beverage' ? 'ml' : 'g';
+                const refAmount = amount > 0 ? amount : 150;
+                const protein = round1(it?.protein);
+                let fat = round1(it?.fat);
+                const carbs = round1(it?.carbs);
+                let calories = Math.max(0, Math.round(Number(it?.calories) || 0));
+
+                if (!isLabel) {
+                    const itemHasHighFatCue = HIGH_FAT_EXCLUSION_REGEX.test(name);
+                    const itemIsAlcohol = ALCOHOL_FOOD_REGEX.test(name);
+                    let fatCapped = false;
+
+                    if (!itemHasHighFatCue && (category === 'fresh_fruit' || LOW_FAT_FRUIT_REGEX.test(name))) {
+                        const maxFruitFat = round1(Math.max(0.5, refAmount * 0.005));
+                        if (fat > maxFruitFat) { fat = round1(Math.min(fat, Math.max(0.2, refAmount * 0.0025))); fatCapped = true; }
+                    } else if (!itemHasHighFatCue && ZERO_FAT_DRINK_REGEX.test(name)) {
+                        if (fat > 0.5) { fat = 0; fatCapped = true; }
+                    } else if (!itemHasHighFatCue && category === 'plain_veg') {
+                        const maxVegFat = round1(Math.max(0.5, refAmount * 0.006));
+                        if (fat > maxVegFat) { fat = round1(Math.min(fat, Math.max(0.2, refAmount * 0.003))); fatCapped = true; }
+                    } else if (!itemHasHighFatCue && category === 'plain_carb') {
+                        const maxCarbFat = round1(Math.max(1.5, refAmount * 0.015));
+                        if (fat > maxCarbFat) { fat = round1(Math.min(fat, Math.max(0.5, refAmount * 0.008))); fatCapped = true; }
+                    }
+
+                    const atwater = Math.round(protein * 4 + fat * 9 + carbs * 4);
+                    if (!itemIsAlcohol && (fatCapped || atwater > 0)) {
+                        const diffRatio = calories > 0 ? Math.abs(calories - atwater) / Math.max(calories, atwater) : 1;
+                        if (fatCapped || calories === 0 || diffRatio > 0.15) calories = atwater;
+                    }
+                }
+                return { name, category, amount, unit, protein, fat, carbs, calories };
+            }).filter(Boolean);
+
+            let protein = round1(parsed?.protein);
+            let fat = round1(parsed?.fat);
+            let carbs = round1(parsed?.carbs);
+            let calories = Math.max(0, Math.round(Number(parsed?.calories) || 0));
+
+            if (isLabel) {
+                const topAllZero = calories === 0 && protein === 0 && fat === 0 && carbs === 0;
+                if (topAllZero && cleanedItems.length > 0) {
+                    protein = round1(cleanedItems.reduce((s, it) => s + it.protein, 0));
+                    fat = round1(cleanedItems.reduce((s, it) => s + it.fat, 0));
+                    carbs = round1(cleanedItems.reduce((s, it) => s + it.carbs, 0));
+                    calories = Math.round(cleanedItems.reduce((s, it) => s + it.calories, 0));
+                }
+                const labelAtwater = Math.round(protein * 4 + fat * 9 + carbs * 4);
+                if (!hasAlcohol && !ZERO_CAL_SWEETENER_REGEX.test(contextText) && calories === 0 && labelAtwater >= 40) {
+                    calories = labelAtwater;
+                }
+            } else {
+                if (cleanedItems.length > 0) {
+                    protein = round1(cleanedItems.reduce((s, it) => s + it.protein, 0));
+                    fat = round1(cleanedItems.reduce((s, it) => s + it.fat, 0));
+                    carbs = round1(cleanedItems.reduce((s, it) => s + it.carbs, 0));
+                    calories = Math.round(cleanedItems.reduce((s, it) => s + it.calories, 0));
+                } else if (LOW_FAT_FRUIT_REGEX.test(contextText) && !HIGH_FAT_EXCLUSION_REGEX.test(contextText) && fat > 2) {
+                    fat = 0.5;
+                } else if (ZERO_FAT_DRINK_REGEX.test(contextText) && !HIGH_FAT_EXCLUSION_REGEX.test(contextText) && fat > 1) {
+                    fat = 0;
+                }
+
+                const totalAtwater = Math.round(protein * 4 + fat * 9 + carbs * 4);
+                if (!hasAlcohol && totalAtwater > 0) {
+                    const diffRatio = calories > 0 ? Math.abs(calories - totalAtwater) / Math.max(calories, totalAtwater) : 1;
+                    if (calories === 0 || diffRatio > 0.12) calories = totalAtwater;
+                }
+            }
+
+            let finalRemark = rawRemark || 'Gemini AI 辨識估算';
+            if (isLabel) {
+                const header = labelInfo ? `【營養標示讀取】${labelInfo}` : '【營養標示讀取】';
+                finalRemark = rawRemark ? `${header}\n${rawRemark}` : header;
+            } else if (cleanedItems.length > 0) {
+                const breakdown = cleanedItems
+                    .slice(0, 6)
+                    .map((it) => `${it.name}${it.amount > 0 ? `(${it.amount}${it.unit})` : ''} ${it.calories}kcal`)
+                    .join('｜');
+                const prefix = `【逐項估算】${breakdown}`;
+                finalRemark = rawRemark ? `${prefix}\n${rawRemark}` : prefix;
+            }
+
+            return {
+                foodName,
+                calories,
+                protein,
+                fat,
+                carbs,
+                remark: finalRemark.slice(0, 480)
+            };
+        }
+
         async function callGeminiFoodAnalysis(imageDataUrl, userHint = '') {
             if (useServerAiBackend()) {
                 if (!backendConfig.user) {
@@ -3192,6 +3364,8 @@
                 const data = await resp.json().catch(() => ({}));
                 if (resp.status === 401) {
                     backendConfig.user = null;
+            backendConfig.userKeySource = 'none';
+            backendConfig.hasUserDedicatedKey = false;
                     renderAuthHeaderSlot();
                     updateSettingsUI();
                     throw new Error('AUTH_REQUIRED');
@@ -3226,19 +3400,35 @@
             const base64Data = match[2];
 
             const hintBlock = userHint && userHint.trim()
-                ? `\n【使用者補充說明的實際品項、份量或調味細節（請務必優先採納這些資訊，並結合照片視覺份量綜合精算）】：\n${userHint.trim()}\n`
+                ? `\n\n【使用者補充說明（最高優先依據，請務必以此為準再結合照片精算）】：\n「${userHint.trim()}」`
                 : '';
 
-            const prompt = `你是一位專業的台灣營養師。請仔細辨識這張餐點照片中「完整一份餐點」的食物內容與份量，並以繁體中文估算完整一份（100%）的營養成分（系統會再依使用者設定的食用比例自動換算實際攝取量）。${hintBlock}
-請嚴格只回傳一個 JSON 物件，欄位如下：
-{
-  "foodName": "簡潔明確的餐點名稱與主要配菜（例如：香煎雞腿排便當（白飯、高麗菜、荷包蛋））",
-  "calories": 整數（預估總熱量 kcal）,
-  "protein": 數字（蛋白質克數，最多一位小數）,
-  "fat": 數字（脂肪克數，最多一位小數）,
-  "carbs": 數字（碳水化合物克數，最多一位小數）,
-  "remark": "簡短營養點評與份量估計依據（15~45字繁體中文）"
-}`;
+            const prompt = `你是一位嚴謹的台灣臨床營養師，精通衛福部「台灣食品營養成分資料庫」、USDA 營養表，以及台灣包裝食品／飲品的「營養標示」判讀。請先判斷這張照片屬於以下哪一種情境，並精準回傳完整一份（100% 整份餐點／整瓶／整包）的營養成分（系統會再依使用者設定的食用比例自動換算實際攝取量）。${hintBlock}
+
+【情境 A：直接拍攝「營養標示／成分標籤」（sourceType = "nutrition_label"）】
+- 若照片中包含清楚或部分清楚的「營養標示」表格（即使是瓶身背面、包裝側面、無食物畫面），請直接精準讀取標示上的印刷數字，不要憑空猜測！
+- 台灣營養標示最重要的換算規則：
+  1. 仔細讀出「每一份量（g 或 ml）」與「本包裝含 X 份」。
+  2. 讀取「每份」欄位（注意不要跟「每 100 毫升／每 100 公克」欄位搞混！）。
+  3. 整包／整瓶數值 ＝ 每份數值 × 本包裝含份數（除非使用者補充說明只吃 1 份或指定 ml 數）。
+  4. 若只看得到「每 100ml／100g」與總容量，請用 (總容量 / 100) × 每100單位數值 精算。
+  5. labelInfo 必須寫明換算算式，例如：每份 250ml × 本包裝含 2 份 = 整瓶 500ml；若只看得到標籤看不到品名，foodName 可依品名欄或寫「包裝飲品／食品（依營養標示）」。
+
+【情境 B：拍攝「飲品／瓶裝飲料／超商咖啡／手搖飲」（sourceType = "beverage_photo"）】
+- 辨識品牌、品名、杯型／容量（ml）與甜度／配料：
+  - 無糖茶、黑咖啡、冰美式、氣泡水：熱量約 0~15 kcal，脂肪為 0g。
+  - 超商大杯無糖拿鐵（約 480ml，牛奶約 320ml）：約 190~220 kcal（蛋白 10g、脂肪 10~11g、碳水 15g）。
+  - 無糖豆漿（400~450ml）：約 140~175 kcal（蛋白 14~18g、脂肪 6~8g、碳水 6~10g）；有糖豆漿則增加糖分碳水。
+  - 手搖飲（中杯 500ml / 大杯 700ml）：依可見配料（珍珠、椰果、奶蓋、鮮奶）與甜度（微糖約 15~20g 糖、半糖 25~35g、全糖 45~60g）合理估算；純茶類不可虛報脂肪。
+
+【情境 C：拍攝「一般餐點／水果／點心」（sourceType = "food_photo"）】
+1. 先拆解再加總：將照片中每一個食物項目寫入 items，估算合理可食部重量（g 或 ml）、蛋白質、脂肪、碳水與熱量；總計必須等於 items 加總。
+2. 天然低脂食物不可虛報脂肪：
+   - 新鮮水果（柿子／甜柿、橘子、柳丁、蘋果、香蕉、芭樂、蓮霧、木瓜、葡萄、奇異果、番茄、西瓜等，僅酪梨、椰子肉、榴槤除外）脂肪極低（每 100g 僅約 0.1~0.4g），單顆脂肪約 0.1~0.5g，絕不可誤報為數克或十幾克脂肪！
+   - 水煮／生食蔬菜、白飯、清麵、蒸地瓜脂肪皆接近 0~0.5g。切勿將果皮反光或果肉色澤誤判為油脂、起司或炸物。
+3. 熱量與三大營養素數學一致：非營養標示照片中，每一項與總計須符合 calories ≈ protein × 4 + fat × 9 + carbs × 4（誤差 ±10% 內）。
+4. 台灣常見份量基準：甜柿 1 顆可食部約 150~200g（105~140 kcal，脂肪 0.3g）；橘子 1 顆去皮約 100~130g（45~60 kcal，脂肪 0.2g）；白飯 1 碗 160~200g（260~320 kcal，脂肪 0.5g）；茶葉蛋 1 顆 55g（75 kcal，蛋白 7g、脂肪 5g）。
+5. remark 寫 15~50 字簡短點評即可（系統會自動附上逐項估算或標示換算資訊）。`;
 
             const { data } = await callGeminiGenerateContent(apiKey, {
                 contents: [{
@@ -3248,39 +3438,65 @@
                     ]
                 }],
                 generationConfig: {
-                    temperature: 0.2,
+                    temperature: 0.1,
                     responseMimeType: 'application/json',
                     responseSchema: {
                         type: 'OBJECT',
                         properties: {
+                            sourceType: {
+                                type: 'STRING',
+                                enum: ['food_photo', 'beverage_photo', 'nutrition_label']
+                            },
                             foodName: { type: 'STRING' },
+                            labelInfo: { type: 'STRING' },
+                            items: {
+                                type: 'ARRAY',
+                                items: {
+                                    type: 'OBJECT',
+                                    properties: {
+                                        name: { type: 'STRING' },
+                                        category: {
+                                            type: 'STRING',
+                                            enum: [
+                                                'fresh_fruit',
+                                                'high_fat_fruit',
+                                                'plain_veg',
+                                                'cooked_veg',
+                                                'plain_carb',
+                                                'protein_lean',
+                                                'protein_medium_fat',
+                                                'fat_sauce_nut',
+                                                'snack_bakery',
+                                                'beverage',
+                                                'mixed_dish'
+                                            ]
+                                        },
+                                        amount: { type: 'NUMBER' },
+                                        unit: {
+                                            type: 'STRING',
+                                            enum: ['g', 'ml']
+                                        },
+                                        protein: { type: 'NUMBER' },
+                                        fat: { type: 'NUMBER' },
+                                        carbs: { type: 'NUMBER' },
+                                        calories: { type: 'NUMBER' }
+                                    },
+                                    required: ['name', 'category', 'amount', 'unit', 'protein', 'fat', 'carbs', 'calories']
+                                }
+                            },
                             calories: { type: 'NUMBER' },
                             protein: { type: 'NUMBER' },
                             fat: { type: 'NUMBER' },
                             carbs: { type: 'NUMBER' },
                             remark: { type: 'STRING' }
                         },
-                        required: ['foodName', 'calories', 'protein', 'fat', 'carbs', 'remark']
+                        required: ['sourceType', 'foodName', 'labelInfo', 'items', 'calories', 'protein', 'fat', 'carbs', 'remark']
                     }
                 }
             });
 
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!rawText) {
-                throw new Error('AI 未回傳有效結果，請稍後再試');
-            }
-
-            // Safely parse JSON even if wrapped in code fences
-            const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-            const parsed = JSON.parse(cleaned);
-            return {
-                foodName: String(parsed.foodName || '辨識餐點').trim(),
-                calories: Math.max(0, Math.round(Number(parsed.calories) || 0)),
-                protein: Math.max(0, Math.round((Number(parsed.protein) || 0) * 10) / 10),
-                fat: Math.max(0, Math.round((Number(parsed.fat) || 0) * 10) / 10),
-                carbs: Math.max(0, Math.round((Number(parsed.carbs) || 0) * 10) / 10),
-                remark: String(parsed.remark || 'Gemini AI 辨識估算').trim()
-            };
+            const parsed = extractGeminiJsonClient(data);
+            return sanitizeAndReconcileFoodClient(parsed, userHint);
         }
 
         async function analyzeRecordWithAI(id, silent = false) {
@@ -3380,6 +3596,8 @@
                 const data = await resp.json().catch(() => ({}));
                 if (resp.status === 401) {
                     backendConfig.user = null;
+            backendConfig.userKeySource = 'none';
+            backendConfig.hasUserDedicatedKey = false;
                     renderAuthHeaderSlot();
                     updateSettingsUI();
                     throw new Error('AUTH_REQUIRED');
@@ -3433,13 +3651,7 @@
                 }
             });
 
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!rawText) {
-                throw new Error('AI 未回傳有效結果，請稍後再試');
-            }
-
-            const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-            const parsed = JSON.parse(cleaned);
+            const parsed = extractGeminiJsonClient(data);
             return {
                 caloriesBurned: Math.max(0, Math.round(Number(parsed.caloriesBurned) || 0)),
                 remark: String(parsed.remark || 'Gemini AI 估算消耗熱量').trim()
@@ -4875,7 +5087,7 @@
 
                             ${rec.imageSrc ? `
                                 <div>
-                                    <input type="text" value="${escapeHtml(rec.userHint || '')}" onchange="updateField('${safeId}', 'userHint', this.value)" placeholder="🎯 補充品項／份量給 AI（例如：飯吃一半、雞胸150g；改完點「重新辨識」更精準）" class="w-full px-3 py-1.5 border border-indigo-200/80 bg-indigo-50/40 focus:bg-white rounded-lg text-xs text-indigo-900 placeholder:text-indigo-400 focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+                                    <input type="text" value="${escapeHtml(rec.userHint || '')}" onchange="updateField('${safeId}', 'userHint', this.value)" placeholder="🎯 補充品項／甜度／容量或標示說明（例如：微糖去冰、只喝半瓶、雞胸150g；改完點「重新辨識」）" class="w-full px-3 py-1.5 border border-indigo-200/80 bg-indigo-50/40 focus:bg-white rounded-lg text-xs text-indigo-900 placeholder:text-indigo-400 focus:ring-2 focus:ring-indigo-400 focus:outline-none">
                                 </div>
                             ` : ''}
 
@@ -6828,9 +7040,11 @@
             }
 
             if (aiEl) {
-                const modeLabel = useServerAiBackend() ? '🛡️ 雲端共用安全 AI' : '🔑 個人 Gemini API Key';
+                const modeLabel = useServerAiBackend()
+                    ? (backendConfig.hasUserDedicatedKey ? '🔑 個人專屬後端 Key' : '🛡️ 雲端共用安全 AI')
+                    : '🔑 個人本機 API Key';
                 const modelLabel = settings.model === 'auto'
-                    ? (settings.resolvedAutoModel ? `自動 (${settings.resolvedAutoModel})` : '自動挑選模型')
+                    ? (settings.resolvedAutoModel ? `Pro 優先 (${settings.resolvedAutoModel})` : 'Pro 優先自動挑選')
                     : settings.model;
                 aiEl.textContent = `${modeLabel} · ${modelLabel}`;
             }

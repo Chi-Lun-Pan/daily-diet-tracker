@@ -1,25 +1,126 @@
 const AUTO_MODEL_PRIORITY = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
-  'gemini-4-hydrogen',
-  'gemini-4-neon',
   'gemini-2.5-pro',
   'gemini-3.1-pro-preview',
-  'gemini-4-carbon'
+  'gemini-3-pro-preview',
+  'gemini-4-neon',
+  'gemini-4-carbon',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash'
 ];
 
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{2,80}$/;
 
-export function getServerGeminiKey() {
-  return (process.env.GEMINI_API_KEY || '').trim();
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function toEnvSlug(str) {
+  return String(str || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+function parseUserKeyMap() {
+  const map = new Map();
+  const raw = (process.env.GEMINI_USER_KEYS || '').trim();
+  if (!raw) return map;
+
+  // Format 1: JSON object {"user@gmail.com":"AIza..."}
+  if (raw.startsWith('{')) {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') {
+        for (const [k, v] of Object.entries(obj)) {
+          const email = normalizeEmail(k);
+          const key = String(v || '').trim();
+          if (email && key) map.set(email, key);
+        }
+        return map;
+      }
+    } catch {
+      // Fall through to line/pair parsing
+    }
+  }
+
+  // Format 2: newline or semicolon separated email=key pairs
+  for (const entry of raw.split(/[\r\n;]+/)) {
+    const idx = entry.indexOf('=');
+    if (idx === -1) continue;
+    const email = normalizeEmail(entry.slice(0, idx));
+    const key = entry.slice(idx + 1).trim();
+    if (email && key) map.set(email, key);
+  }
+  return map;
+}
+
+function getAllConfiguredServerKeys() {
+  const keys = new Set();
+  const shared = (process.env.GEMINI_API_KEY || '').trim();
+  if (shared) keys.add(shared);
+
+  for (const v of parseUserKeyMap().values()) {
+    if (v) keys.add(v);
+  }
+
+  for (const [envName, envVal] of Object.entries(process.env)) {
+    if (envName.startsWith('GEMINI_API_KEY_') && typeof envVal === 'string' && envVal.trim()) {
+      keys.add(envVal.trim());
+    }
+  }
+  return Array.from(keys);
+}
+
+export function hasAnyServerGeminiKey() {
+  return getAllConfiguredServerKeys().length > 0;
+}
+
+export function resolveServerGeminiKey(userEmail = '') {
+  const email = normalizeEmail(userEmail);
+  if (email) {
+    // 1. Explicit map in GEMINI_USER_KEYS
+    const userMap = parseUserKeyMap();
+    if (userMap.has(email)) {
+      return { apiKey: userMap.get(email), keySource: 'user_dedicated' };
+    }
+
+    // 2. Per-user env var by full email slug: GEMINI_API_KEY_FINNY20036_GMAIL_COM
+    const fullSlug = toEnvSlug(email);
+    if (fullSlug) {
+      const fullVal = (process.env[`GEMINI_API_KEY_${fullSlug}`] || '').trim();
+      if (fullVal) return { apiKey: fullVal, keySource: 'user_dedicated' };
+    }
+
+    // 3. Per-user env var by email local-part slug: GEMINI_API_KEY_FINNY20036
+    const localPart = email.split('@')[0] || '';
+    const localSlug = toEnvSlug(localPart);
+    if (localSlug) {
+      const localVal = (process.env[`GEMINI_API_KEY_${localSlug}`] || '').trim();
+      if (localVal) return { apiKey: localVal, keySource: 'user_dedicated' };
+    }
+  }
+
+  // 4. Shared default key fallback
+  const shared = (process.env.GEMINI_API_KEY || '').trim();
+  if (shared) {
+    return { apiKey: shared, keySource: 'shared_default' };
+  }
+
+  return { apiKey: '', keySource: 'none' };
+}
+
+export function getServerGeminiKey(userEmail = '') {
+  return resolveServerGeminiKey(userEmail).apiKey;
 }
 
 export function redactSecrets(message) {
   let out = String(message || '');
-  const key = getServerGeminiKey();
-  if (key) {
-    out = out.split(key).join('[REDACTED]');
+  for (const key of getAllConfiguredServerKeys()) {
+    if (key) {
+      out = out.split(key).join('[REDACTED]');
+    }
   }
   out = out.replace(/AIza[0-9A-Za-z\-_]{20,}/g, '[REDACTED_KEY]');
   return out;
@@ -31,10 +132,10 @@ export function sanitizeModelPreference(raw) {
   return MODEL_ID_REGEX.test(value) ? value : 'auto';
 }
 
-export async function listAvailableModels() {
-  const apiKey = getServerGeminiKey();
+export async function listAvailableModels(userEmail = '') {
+  const { apiKey, keySource } = resolveServerGeminiKey(userEmail);
   if (!apiKey) {
-    throw new Error('伺服器尚未設定 GEMINI_API_KEY 環境變數');
+    throw new Error('伺服器尚未設定此帳號對應的 GEMINI_API_KEY 環境變數');
   }
 
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
@@ -60,10 +161,11 @@ export async function listAvailableModels() {
     }))
     .filter((m) => m.id && MODEL_ID_REGEX.test(m.id) && !excludedPattern.test(m.id));
 
+  models.keySource = keySource;
   return models;
 }
 
-async function resolveAutoCandidates() {
+async function resolveAutoCandidates(userEmail = '') {
   const ordered = [];
   const pushUnique = (id) => {
     if (id && MODEL_ID_REGEX.test(id) && !ordered.includes(id)) {
@@ -72,11 +174,17 @@ async function resolveAutoCandidates() {
   };
 
   try {
-    const available = await listAvailableModels();
+    const available = await listAvailableModels(userEmail);
     const availableIds = new Set(available.map((m) => m.id));
+    // 1. Pro-first curated priority
     for (const preferred of AUTO_MODEL_PRIORITY) {
       if (availableIds.has(preferred)) pushUnique(preferred);
     }
+    // 2. Any other Pro models available on this user's plan
+    for (const m of available) {
+      if (/pro/i.test(m.id)) pushUnique(m.id);
+    }
+    // 3. Flash models as fast fallback if Pro hits quota
     for (const m of available) {
       if (/flash/i.test(m.id)) pushUnique(m.id);
     }
@@ -90,17 +198,17 @@ async function resolveAutoCandidates() {
   for (const fallback of AUTO_MODEL_PRIORITY) {
     pushUnique(fallback);
   }
-  return ordered.slice(0, 6);
+  return ordered.slice(0, 8);
 }
 
-export async function callGeminiGenerateContent(requestBody, modelPreference = 'auto') {
-  const apiKey = getServerGeminiKey();
+export async function callGeminiGenerateContent(requestBody, modelPreference = 'auto', userEmail = '') {
+  const { apiKey, keySource } = resolveServerGeminiKey(userEmail);
   if (!apiKey) {
-    throw new Error('伺服器尚未設定 GEMINI_API_KEY 環境變數，請先於 Vercel Dashboard 新增');
+    throw new Error('伺服器尚未設定此帳號對應的 GEMINI_API_KEY 環境變數，請先於 Vercel Dashboard 新增');
   }
 
   const pref = sanitizeModelPreference(modelPreference);
-  const candidates = pref === 'auto' ? await resolveAutoCandidates() : [pref];
+  const candidates = pref === 'auto' ? await resolveAutoCandidates(userEmail) : [pref];
   const errors = [];
 
   for (const modelId of candidates) {
@@ -116,7 +224,7 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
 
     if (res.ok) {
       const data = await res.json();
-      return { data, usedModel: modelId };
+      return { data, usedModel: modelId, keySource };
     }
 
     const errJson = await res.json().catch(() => ({}));
@@ -134,14 +242,35 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
 }
 
 export function extractGeminiJson(data) {
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text || typeof text !== 'string') {
-    throw new Error('AI 未回傳有效內容');
+  const candidate = data?.candidates?.[0];
+  const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+  // Skip thinking parts (thought: true) returned by Gemini 2.5 / 3 / 4 reasoning models
+  const textParts = parts
+    .filter((p) => !p?.thought && typeof p?.text === 'string' && p.text.trim())
+    .map((p) => p.text.trim());
+  const fallbackParts = textParts.length > 0
+    ? textParts
+    : parts.filter((p) => typeof p?.text === 'string' && p.text.trim()).map((p) => p.text.trim());
+
+  const rawText = fallbackParts.join('\n').trim();
+  if (!rawText) {
+    const reason = candidate?.finishReason ? `（原因：${candidate.finishReason}）` : '';
+    throw new Error(`AI 未回傳有效內容${reason}`);
   }
-  const cleaned = text
-    .trim()
+
+  const cleaned = rawText
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
-  return JSON.parse(cleaned);
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+    throw new Error('AI 回傳格式無法解析，請再試一次');
+  }
 }

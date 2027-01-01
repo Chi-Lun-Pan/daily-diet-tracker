@@ -60,13 +60,14 @@ export async function POST(request) {
       }
     };
 
-    const { data, usedModel } = await callGeminiGenerateContent(requestBody, modelPref);
+    const { data, usedModel, keySource } = await callGeminiGenerateContent(requestBody, modelPref, user.email);
     const parsed = extractGeminiJson(data);
 
     return jsonResponse({
       caloriesBurned: Math.max(0, Math.round(Number(parsed.caloriesBurned) || 0)),
       remark: String(parsed.remark || '').slice(0, 200),
-      usedModel
+      usedModel,
+      keySource
     });
   } catch (err) {
     console.error('[api/ai/analyze-workout] error:', redactSecrets(err?.message || err));
