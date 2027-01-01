@@ -921,8 +921,13 @@
                             </div>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">備註</label>
-                            <input type="text" id="manualRemark" placeholder="例如：外食少油、自己煮、飽足感不錯..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="manualRemark" class="block text-xs font-medium text-slate-600">📝 備註</label>
+                                <button type="button" onclick="openRemarkEditorModal({ kind: 'input', inputId: 'manualRemark', title: '餐點備註', theme: 'meal' })" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition">
+                                    ⤢ 放大編輯
+                                </button>
+                            </div>
+                            <textarea id="manualRemark" rows="2" maxlength="500" oninput="autoResizeTextarea(this)" placeholder="例如：外食少油、自己煮、飽足感不錯..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm leading-relaxed bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none overflow-y-auto max-h-40"></textarea>
                         </div>
                         <div class="flex justify-end">
                             <button type="button" onclick="addManualRecord()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition shadow-sm">
@@ -982,8 +987,13 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs text-slate-600 mb-1">備註（選填）</label>
-                        <input type="text" id="workoutRemark" placeholder="例如：配速 6:30、深蹲 4 組、心跳約 135..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="workoutRemark" class="block text-xs font-medium text-slate-600">📝 備註（選填，AI 估算說明會顯示於此）</label>
+                            <button type="button" onclick="openRemarkEditorModal({ kind: 'input', inputId: 'workoutRemark', title: '運動備註', theme: 'workout' })" class="text-[11px] font-semibold text-orange-700 hover:text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-2 py-0.5 rounded-md transition">
+                                ⤢ 放大編輯
+                            </button>
+                        </div>
+                        <textarea id="workoutRemark" rows="2" maxlength="500" oninput="autoResizeTextarea(this)" placeholder="例如：配速 6:30、深蹲 4 組、心跳約 135..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm leading-relaxed bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none resize-none overflow-y-auto max-h-44"></textarea>
                     </div>
 
                     <div class="flex flex-wrap gap-2 justify-end pt-1">
@@ -1509,6 +1519,59 @@
                         <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🏃 當日運動紀錄 <span id="calDetailWorkoutCountBadge" class="text-xs font-semibold bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full">0</span></h4>
                     </div>
                     <div id="calDetailWorkoutsList" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 8: Independent Pop-Out Remark Editor Modal -->
+    <div id="remarkEditorModal" onclick="if(event.target===this) closeRemarkEditorModal()" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 max-h-[92dvh] flex flex-col">
+            <!-- Mobile Drag Handle -->
+            <div id="remarkEditorHandleBar" class="sm:hidden bg-gradient-to-r from-emerald-600 to-teal-700 pt-2 pb-0.5 flex justify-center flex-shrink-0">
+                <div class="w-10 h-1 rounded-full bg-white/40"></div>
+            </div>
+            <!-- Modal Header -->
+            <div id="remarkEditorHeader" class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-5 py-3.5 flex items-center justify-between gap-2 flex-shrink-0">
+                <div class="min-w-0">
+                    <h3 id="remarkEditorTitle" class="font-bold text-base flex items-center gap-1.5 truncate">📝 編輯備註</h3>
+                    <p id="remarkEditorSubtitle" class="text-[11px] text-white/85 truncate mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeRemarkEditorModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xl leading-none flex items-center justify-center flex-shrink-0 transition" aria-label="關閉">&times;</button>
+            </div>
+            <!-- Editor Body -->
+            <div class="p-4 sm:p-5 space-y-3 overflow-y-auto flex-grow">
+                <textarea id="remarkEditorTextarea" rows="6" maxlength="500" oninput="updateRemarkEditorCharCount()" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();saveRemarkEditorModal();}" placeholder="輸入或接著 AI 分析繼續補充心得、份量細節、身體感受..." class="w-full min-h-[160px] max-h-[42dvh] px-3.5 py-3 border border-slate-300 rounded-xl text-sm sm:text-base leading-relaxed text-slate-800 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none resize-y"></textarea>
+
+                <!-- Utility Action Row -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="appendNewlineInRemarkEditor()" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 active:scale-95 transition">
+                            ↵ 換行續寫
+                        </button>
+                        <button type="button" onclick="copyRemarkEditorText()" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition">
+                            📋 複製
+                        </button>
+                    </div>
+                    <span id="remarkEditorCharCount" class="text-xs text-slate-400 font-medium tabular-nums">0 / 500 字</span>
+                </div>
+
+                <!-- Context-Aware Quick Tag Chips -->
+                <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                    <div class="text-[11px] font-medium text-slate-500">⚡ 點擊快速附加標籤到最後面：</div>
+                    <div id="remarkEditorQuickTags" class="flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+            <!-- Footer -->
+            <div class="bg-slate-50 px-5 py-3 flex items-center justify-between gap-2 border-t border-slate-200 flex-shrink-0">
+                <button type="button" onclick="clearRemarkEditorText()" class="text-xs font-medium text-slate-500 hover:text-red-600 px-2.5 py-2 rounded-lg hover:bg-red-50 transition">
+                    🗑️ 清空
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeRemarkEditorModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-xl transition">取消</button>
+                    <button type="button" id="remarkEditorSaveBtn" onclick="saveRemarkEditorModal()" class="px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl shadow-sm transition">
+                        💾 儲存備註
+                    </button>
                 </div>
             </div>
         </div>
@@ -3511,7 +3574,9 @@
                     exerciseType, durationMin, steps, distanceKm, intensity, remark
                 });
                 document.getElementById('workoutCalories').value = res.caloriesBurned;
-                document.getElementById('workoutRemark').value = res.remark;
+                const wRemarkEl = document.getElementById('workoutRemark');
+                wRemarkEl.value = res.remark;
+                autoResizeTextarea(wRemarkEl);
                 showToast(`AI 估算完成：約消耗 ${res.caloriesBurned} kcal`, 'success');
             } catch (err) {
                 if (err.message === 'AUTH_REQUIRED') {
@@ -3566,7 +3631,9 @@
             // Reset partial inputs
             document.getElementById('workoutSteps').value = 0;
             document.getElementById('workoutDistance').value = '';
-            document.getElementById('workoutRemark').value = '';
+            const wRemarkResetEl = document.getElementById('workoutRemark');
+            wRemarkResetEl.value = '';
+            autoResizeTextarea(wRemarkResetEl);
             document.getElementById('workoutHistorySelect').value = '';
 
             // Sync dashboard to the logged date so the user immediately sees the new workout
@@ -3625,7 +3692,7 @@
             if (!item) return;
             item[field] = val;
             renderDashboard();
-            if (field === 'rawDate' || field === 'caloriesBurned' || field === 'durationMin' || field === 'steps') {
+            if (field === 'rawDate' || field === 'caloriesBurned' || field === 'durationMin' || field === 'steps' || field === 'remark') {
                 renderWorkouts();
             }
             try { await StorageDB.saveWorkout(item); } catch (e) { console.warn(e); }
@@ -3767,7 +3834,19 @@
                             <input type="number" inputmode="numeric" min="0" value="${Number(w.caloriesBurned) || 0}" onchange="updateWorkoutField('${safeId}', 'caloriesBurned', Math.max(0, Math.round(Number(this.value) || 0)))" class="mt-0.5 w-full px-2 py-1 border border-orange-300 rounded-lg text-sm font-bold text-orange-700 bg-white">
                         </label>
                     </div>
-                    <input type="text" value="${escapeHtml(w.remark || '')}" onchange="updateWorkoutField('${safeId}', 'remark', this.value)" placeholder="運動備註或 AI 分析說明..." class="w-full px-3 py-1.5 border border-slate-200 bg-white rounded-lg text-xs text-slate-600 focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    <button type="button" onclick="openRemarkEditorModal({ kind: 'workout', id: '${safeId}' })" class="w-full text-left px-3 py-2.5 rounded-xl border transition active:scale-[0.99] group ${w.remark ? (w.aiAnalyzed ? 'bg-indigo-50/55 hover:bg-indigo-50 border-indigo-200/80' : 'bg-white hover:bg-orange-50/60 border-orange-200/80') : 'bg-white/70 hover:bg-white border-dashed border-slate-300'}">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-[11px] font-semibold ${w.aiAnalyzed ? 'text-indigo-700' : 'text-slate-500'} flex items-center gap-1">
+                                ${w.aiAnalyzed ? '✨ AI 運動分析與備註' : '📝 運動備註'}
+                            </span>
+                            <span class="text-[11px] font-semibold text-orange-700 bg-orange-50 group-hover:bg-orange-100 border border-orange-200/80 px-2 py-0.5 rounded-md whitespace-nowrap">
+                                ✏️ ${w.remark ? '展開編輯 / 續寫' : '新增備註'}
+                            </span>
+                        </div>
+                        ${w.remark
+                            ? `<p class="text-xs sm:text-[13px] text-slate-700 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(w.remark)}</p>`
+                            : `<p class="text-xs text-slate-400">點擊此處輸入運動備註、配速或身體感受...</p>`}
+                    </button>
                 `;
                 container.appendChild(card);
             });
@@ -4531,7 +4610,9 @@
             await StorageDB.saveRecord(newRecord);
 
             document.getElementById('manualFoodName').value = '';
-            document.getElementById('manualRemark').value = '';
+            const mRemarkResetEl = document.getElementById('manualRemark');
+            mRemarkResetEl.value = '';
+            autoResizeTextarea(mRemarkResetEl);
             if (portionSelect) portionSelect.value = '1';
             if (document.getElementById('dashboardDate').value !== dateVal) {
                 document.getElementById('dashboardDate').value = dateVal;
@@ -4799,7 +4880,19 @@
                             ` : ''}
 
                             <div>
-                                <input type="text" value="${escapeHtml(rec.remark || '')}" onchange="updateField('${safeId}', 'remark', this.value)" placeholder="備註（例如：少油少鹽、外食、營養點評...）" class="w-full px-3 py-1.5 border border-slate-200 bg-slate-50 focus:bg-white rounded-lg text-xs text-slate-600 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <button type="button" onclick="openRemarkEditorModal({ kind: 'meal', id: '${safeId}' })" class="w-full text-left px-3 py-2.5 rounded-xl border transition active:scale-[0.99] group ${rec.remark ? (rec.aiAnalyzed ? 'bg-indigo-50/50 hover:bg-indigo-50 border-indigo-200/80' : 'bg-slate-50 hover:bg-emerald-50/50 border-slate-200') : 'bg-slate-50/60 hover:bg-white border-dashed border-slate-300'}">
+                                    <div class="flex items-center justify-between gap-2 mb-1">
+                                        <span class="text-[11px] font-semibold ${rec.aiAnalyzed ? 'text-indigo-700' : 'text-slate-500'} flex items-center gap-1">
+                                            ${rec.aiAnalyzed ? '✨ AI 營養點評與備註' : '📝 備註'}
+                                        </span>
+                                        <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 group-hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 rounded-md whitespace-nowrap">
+                                            ✏️ ${rec.remark ? '展開編輯 / 續寫' : '新增備註'}
+                                        </span>
+                                    </div>
+                                    ${rec.remark
+                                        ? `<p class="text-xs sm:text-[13px] text-slate-700 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(rec.remark)}</p>`
+                                        : `<p class="text-xs text-slate-400">點擊此處新增備註（例如：少油少鹽、飽足感不錯...）</p>`}
+                                </button>
                             </div>
                         </div>
                     `;
@@ -4845,7 +4938,7 @@
             if (field === 'fat') rec.baseFat = val / ratio;
             if (field === 'carbs') rec.baseCarbs = val / ratio;
             renderDashboard();
-            if (field === 'rawDate' || field === 'mealType' || field === 'calories' || field === 'protein' || field === 'fat' || field === 'carbs') {
+            if (field === 'rawDate' || field === 'mealType' || field === 'calories' || field === 'protein' || field === 'fat' || field === 'carbs' || field === 'remark') {
                 renderRecords();
             }
             try { await StorageDB.saveRecord(rec); } catch (e) { console.warn(e); }
@@ -5911,6 +6004,11 @@
             // Close modals & calendar on Escape key
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    const remarkModal = document.getElementById('remarkEditorModal');
+                    if (remarkModal && !remarkModal.classList.contains('hidden')) {
+                        closeRemarkEditorModal();
+                        return;
+                    }
                     resolveConfirmDialog(false);
                     closeCalDayDetailModal();
                     closePwaInstallModal();
@@ -6635,7 +6733,11 @@
                                 <span class="text-amber-600 font-medium">脂肪 ${rec.fat || 0}g</span>
                                 <span class="text-emerald-600 font-medium">碳水 ${rec.carbs || 0}g</span>
                             </div>
-                            ${rec.remark ? `<p class="text-[11px] text-slate-500 leading-snug">${escapeHtml(rec.remark)}</p>` : ''}
+                            <button type="button" onclick="openRemarkEditorModal({ kind: 'meal', id: '${safeId}' })" class="w-full text-left mt-1 px-2.5 py-2 rounded-lg border transition active:scale-[0.99] ${rec.remark ? 'bg-white hover:bg-emerald-50/50 border-slate-200/90' : 'bg-white/60 hover:bg-white border-dashed border-slate-300'}">
+                                ${rec.remark
+                                    ? `<div class="flex items-start justify-between gap-2"><p class="text-[11px] sm:text-xs text-slate-600 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(rec.remark)}</p><span class="text-[11px] text-emerald-600 flex-shrink-0 font-semibold">✏️</span></div>`
+                                    : `<span class="text-[11px] text-slate-400">＋ 新增／編輯備註</span>`}
+                            </button>
                             <div class="flex items-center justify-end gap-2 pt-0.5">
                                 ${safeImg ? `<button type="button" onclick="analyzeRecordWithAI('${safeId}')" ${isAnalyzing ? 'disabled' : ''} class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-0.5 rounded-lg bg-indigo-50 transition">${isAnalyzing ? '⏳ AI 分析中...' : '✨ AI 重辨識'}</button>` : ''}
                                 <button type="button" onclick="deleteRecord('${safeId}')" class="text-[11px] font-medium text-red-500 hover:text-red-700 px-2 py-0.5 rounded-lg hover:bg-red-50 transition">🗑️ 刪除</button>
@@ -6654,9 +6756,9 @@
                 dayWorkouts.forEach(w => {
                     const safeId = escapeHtml(sanitizeSafeId(w.id));
                     const row = document.createElement('div');
-                    row.className = 'flex items-center justify-between gap-3 p-3 rounded-xl border border-orange-200/80 bg-orange-50/40';
+                    row.className = 'flex items-start justify-between gap-3 p-3 rounded-xl border border-orange-200/80 bg-orange-50/40';
                     row.innerHTML = `
-                        <div class="min-w-0 space-y-0.5">
+                        <div class="flex-grow min-w-0 space-y-1">
                             <div class="font-bold text-sm text-slate-800 flex flex-wrap items-center gap-1.5">
                                 <span>${escapeHtml(w.exerciseType || '運動')}</span>
                                 <span class="text-[10px] font-semibold bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded">${escapeHtml(w.intensity || '中等')}</span>
@@ -6666,7 +6768,11 @@
                                 ${w.steps ? `<span>👟 ${Number(w.steps).toLocaleString()} 步</span>` : ''}
                                 ${w.distanceKm ? `<span>📍 ${w.distanceKm} km</span>` : ''}
                             </div>
-                            ${w.remark ? `<div class="text-[11px] text-slate-500">${escapeHtml(w.remark)}</div>` : ''}
+                            <button type="button" onclick="openRemarkEditorModal({ kind: 'workout', id: '${safeId}' })" class="w-full text-left mt-1 px-2.5 py-1.5 rounded-lg border transition active:scale-[0.99] ${w.remark ? 'bg-white/90 hover:bg-orange-50/60 border-orange-200/80' : 'bg-white/60 hover:bg-white border-dashed border-orange-200'}">
+                                ${w.remark
+                                    ? `<div class="flex items-start justify-between gap-2"><p class="text-[11px] sm:text-xs text-slate-600 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(w.remark)}</p><span class="text-[11px] text-orange-600 flex-shrink-0 font-semibold">✏️</span></div>`
+                                    : `<span class="text-[11px] text-slate-400">＋ 新增／編輯備註</span>`}
+                            </button>
                         </div>
                         <div class="flex flex-col items-end gap-1 flex-shrink-0">
                             <span class="font-bold text-sm text-orange-700 whitespace-nowrap">−${Math.round(Number(w.caloriesBurned) || 0)} kcal</span>
@@ -6742,6 +6848,222 @@
                 pwaEl.textContent = isRunningAsStandalonePwa()
                     ? '✅ 目前已以獨立 App 模式執行中'
                     : '點擊查看 iOS / Android 一鍵安裝到桌面步驟';
+            }
+        }
+
+        // ============================================================
+        // 16. Visual Remark Editor Modal & Auto-Resizing Textarea
+        // ============================================================
+        let remarkEditorTarget = null;
+        const MEAL_REMARK_TAGS = ['少油少鹽', '外食', '自己煮', '飽足感佳', '半糖／微糖', '吃太飽', '多補充蔬菜'];
+        const WORKOUT_REMARK_TAGS = ['微喘流汗', '狀態很好', '有點累', '有拉筋伸展', '空腹運動', '配速穩定'];
+
+        function autoResizeTextarea(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            if (!el.value) {
+                el.style.height = '';
+                return;
+            }
+            const maxH = 176;
+            el.style.height = `${Math.min(el.scrollHeight, maxH)}px`;
+        }
+
+        function updateRemarkEditorCharCount() {
+            const ta = document.getElementById('remarkEditorTextarea');
+            const counter = document.getElementById('remarkEditorCharCount');
+            if (!ta || !counter) return;
+            const len = ta.value.length;
+            counter.textContent = `${len} / 500 字`;
+            counter.className = len >= 480
+                ? 'text-xs text-rose-600 font-semibold tabular-nums'
+                : 'text-xs text-slate-400 font-medium tabular-nums';
+        }
+
+        function focusRemarkEditorEnd() {
+            const ta = document.getElementById('remarkEditorTextarea');
+            if (!ta) return;
+            ta.focus();
+            const len = ta.value.length;
+            try { ta.setSelectionRange(len, len); } catch {}
+            ta.scrollTop = ta.scrollHeight;
+        }
+
+        function openRemarkEditorModal(target) {
+            if (!target) return;
+            const modal = document.getElementById('remarkEditorModal');
+            const header = document.getElementById('remarkEditorHeader');
+            const handleBar = document.getElementById('remarkEditorHandleBar');
+            const titleEl = document.getElementById('remarkEditorTitle');
+            const subEl = document.getElementById('remarkEditorSubtitle');
+            const saveBtn = document.getElementById('remarkEditorSaveBtn');
+            const ta = document.getElementById('remarkEditorTextarea');
+            const tagsBox = document.getElementById('remarkEditorQuickTags');
+            if (!modal || !ta) return;
+
+            let initialText = '';
+            let titleText = '📝 編輯備註';
+            let subtitleText = '';
+            let theme = target.theme || 'meal';
+
+            if (target.kind === 'meal') {
+                const rec = records.find(r => String(r.id) === String(target.id));
+                if (!rec) return;
+                initialText = rec.remark || '';
+                titleText = rec.aiAnalyzed ? '✨ 餐點備註（AI 點評可續寫）' : '🍽️ 編輯餐點備註';
+                subtitleText = `${rec.rawDate || ''} · ${rec.mealType || '餐點'} · ${rec.foodName || '未命名餐點'}`;
+                theme = 'meal';
+            } else if (target.kind === 'workout') {
+                const w = workouts.find(x => String(x.id) === String(target.id));
+                if (!w) return;
+                initialText = w.remark || '';
+                titleText = w.aiAnalyzed ? '✨ 運動備註（AI 分析可續寫）' : '🏃 編輯運動備註';
+                subtitleText = `${w.rawDate || ''} · ${w.exerciseType || '運動'}（${w.intensity || '中等'}）`;
+                theme = 'workout';
+            } else if (target.kind === 'input') {
+                const inputEl = document.getElementById(target.inputId);
+                if (!inputEl) return;
+                initialText = inputEl.value || '';
+                titleText = theme === 'workout' ? '🏃 編輯運動備註' : '🍽️ 編輯餐點備註';
+                subtitleText = target.title || '完成後將自動帶回表單';
+            }
+
+            remarkEditorTarget = { ...target, theme };
+
+            const isWorkout = theme === 'workout';
+            const gradCls = isWorkout
+                ? 'from-orange-500 to-amber-600'
+                : 'from-emerald-600 to-teal-700';
+            if (handleBar) handleBar.className = `sm:hidden bg-gradient-to-r ${gradCls} pt-2 pb-0.5 flex justify-center flex-shrink-0`;
+            if (header) header.className = `bg-gradient-to-r ${gradCls} text-white px-5 py-3.5 flex items-center justify-between gap-2 flex-shrink-0`;
+            if (saveBtn) {
+                saveBtn.className = isWorkout
+                    ? 'px-5 py-2 text-sm font-semibold bg-orange-600 hover:bg-orange-700 active:scale-95 text-white rounded-xl shadow-sm transition'
+                    : 'px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl shadow-sm transition';
+            }
+            ta.className = `w-full min-h-[160px] max-h-[42dvh] px-3.5 py-3 border border-slate-300 rounded-xl text-sm sm:text-base leading-relaxed text-slate-800 bg-slate-50/50 focus:bg-white focus:ring-2 ${isWorkout ? 'focus:ring-orange-500 focus:border-orange-500' : 'focus:ring-emerald-500 focus:border-emerald-500'} focus:outline-none resize-y`;
+
+            if (titleEl) titleEl.textContent = titleText;
+            if (subEl) {
+                subEl.textContent = subtitleText;
+                subEl.classList.toggle('hidden', !subtitleText);
+            }
+
+            if (tagsBox) {
+                tagsBox.innerHTML = '';
+                const tags = isWorkout ? WORKOUT_REMARK_TAGS : MEAL_REMARK_TAGS;
+                tags.forEach(tag => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = isWorkout
+                        ? 'text-xs px-2.5 py-1 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200/80 active:scale-95 transition'
+                        : 'text-xs px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 active:scale-95 transition';
+                    btn.textContent = `＋ ${tag}`;
+                    btn.addEventListener('click', () => appendTagInRemarkEditor(tag));
+                    tagsBox.appendChild(btn);
+                });
+            }
+
+            ta.value = initialText;
+            updateRemarkEditorCharCount();
+            modal.classList.remove('hidden');
+
+            requestAnimationFrame(() => {
+                focusRemarkEditorEnd();
+            });
+        }
+
+        function closeRemarkEditorModal() {
+            const modal = document.getElementById('remarkEditorModal');
+            if (modal) modal.classList.add('hidden');
+            remarkEditorTarget = null;
+        }
+
+        function appendNewlineInRemarkEditor() {
+            const ta = document.getElementById('remarkEditorTextarea');
+            if (!ta) return;
+            if (ta.value.length > 0 && !ta.value.endsWith('\n') && ta.value.length < 500) {
+                ta.value += '\n';
+            }
+            updateRemarkEditorCharCount();
+            focusRemarkEditorEnd();
+        }
+
+        function appendTagInRemarkEditor(tag) {
+            const ta = document.getElementById('remarkEditorTextarea');
+            if (!ta) return;
+            const cur = ta.value;
+            let next = cur;
+            if (!cur) {
+                next = tag;
+            } else if (/[\s\n]$/.test(cur)) {
+                next = `${cur}${tag}`;
+            } else {
+                next = `${cur} ${tag}`;
+            }
+            if (next.length > 500) {
+                showToast('已達 500 字上限', 'warning', 1800);
+                return;
+            }
+            ta.value = next;
+            updateRemarkEditorCharCount();
+            focusRemarkEditorEnd();
+        }
+
+        async function copyRemarkEditorText() {
+            const ta = document.getElementById('remarkEditorTextarea');
+            if (!ta || !ta.value.trim()) {
+                showToast('目前沒有可複製的內容', 'info', 1500);
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(ta.value);
+                showToast('已複製備註內容', 'success', 1500);
+            } catch {
+                ta.select();
+                showToast('已全選文字，請直接複製', 'info', 1800);
+            }
+        }
+
+        function clearRemarkEditorText() {
+            const ta = document.getElementById('remarkEditorTextarea');
+            if (!ta) return;
+            ta.value = '';
+            updateRemarkEditorCharCount();
+            ta.focus();
+        }
+
+        async function saveRemarkEditorModal() {
+            if (!remarkEditorTarget) {
+                closeRemarkEditorModal();
+                return;
+            }
+            const ta = document.getElementById('remarkEditorTextarea');
+            const newVal = (ta ? ta.value : '').trim().slice(0, 500);
+            const target = remarkEditorTarget;
+            closeRemarkEditorModal();
+
+            if (target.kind === 'meal') {
+                await updateField(target.id, 'remark', newVal);
+                const calModal = document.getElementById('calDayDetailModal');
+                if (calModal && !calModal.classList.contains('hidden')) {
+                    renderCalDayDetailModal();
+                }
+                showToast('已更新餐點備註', 'success', 1800);
+            } else if (target.kind === 'workout') {
+                await updateWorkoutField(target.id, 'remark', newVal);
+                const calModal = document.getElementById('calDayDetailModal');
+                if (calModal && !calModal.classList.contains('hidden')) {
+                    renderCalDayDetailModal();
+                }
+                showToast('已更新運動備註', 'success', 1800);
+            } else if (target.kind === 'input') {
+                const inputEl = document.getElementById(target.inputId);
+                if (inputEl) {
+                    inputEl.value = newVal;
+                    autoResizeTextarea(inputEl);
+                }
+                showToast('已套用備註內容', 'success', 1500);
             }
         }
 
