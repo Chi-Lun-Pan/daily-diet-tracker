@@ -7,14 +7,16 @@ const FLAGSHIP_PRIORITY = [
   'gemini-3-pro-preview'
 ];
 
+// Ordered by observed production reliability & speed (Google recommends gemini-3.5-flash-lite for free/fast tier;
+// gemini-4-hydrogen & gemini-3.8-flash frequently stall/503 under high demand)
 const FAST_LATEST_PRIORITY = [
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-4-hydrogen',
   'gemini-3-flash-preview',
   'gemini-3-flash',
-  'gemini-2.5-flash-lite',
   'gemini-2.0-flash'
 ];
 
@@ -25,17 +27,17 @@ const DEPRECATED_NEW_USER_MODELS = new Set([
 
 const MODEL_ID_REGEX = /^[a-zA-Z0-9._-]{2,80}$/;
 
-const MODELS_LIST_TTL_MS = 15 * 60 * 1000; // 15 min
-const WORKING_MODEL_TTL_MS = 30 * 60 * 1000; // 30 min
-const KEY_TIER_TTL_MS = 60 * 60 * 1000; // 60 min
-const HARD_FAILURE_COOLDOWN_MS = 30 * 60 * 1000; // 30 min (limit: 0 / deprecated / 404)
-const SOFT_FAILURE_COOLDOWN_MS = 60 * 1000; // 60 sec (temporary 429 RPM / 503 / timeout)
+const MODELS_LIST_TTL_MS = 15 * 60 * 1000;
+const WORKING_MODEL_TTL_MS = 30 * 60 * 1000;
+const KEY_TIER_TTL_MS = 60 * 60 * 1000;
+const HARD_FAILURE_COOLDOWN_MS = 30 * 60 * 1000;
+const SOFT_FAILURE_COOLDOWN_MS = 90 * 1000;
+const HEDGE_DELAY_MS = 5500; // If model #1 hasn't replied in 5.5s, race model #2 in parallel!
 
-// Warm-instance per-key caches (keyed by short SHA-256 hash of apiKey, never raw key)
-const modelsListCache = new Map(); // keyId -> { models, expiresAt }
-const lastWorkingModelCache = new Map(); // keyId -> { modelId, expiresAt }
-const keyTierCache = new Map(); // keyId -> { tier: 'paid' | 'free', expiresAt }
-const modelCooldownCache = new Map(); // `${keyId}:${modelId}` -> expiresAt
+const modelsListCache = new Map();
+const lastWorkingModelCache = new Map();
+const keyTierCache = new Map();
+const modelCooldownCache = new Map();
 
 function getKeyCacheId(apiKey) {
   return createHash('sha256').update(String(apiKey || '')).digest('hex').slice(0, 16);
@@ -46,10 +48,7 @@ function isFlagshipPaidModel(modelId) {
 }
 
 function isFreeTierZeroQuotaError(status, rawMsg = '') {
-  return (
-    status === 429 &&
-    /free_tier|limit:\s*0/i.test(String(rawMsg || ''))
-  );
+  return status === 429 && /free_tier|limit:\s*0/i.test(String(rawMsg || ''));
 }
 
 function normalizeEmail(email) {
@@ -80,9 +79,7 @@ function parseUserKeyMap() {
         }
         return map;
       }
-    } catch {
-      // Fall through to line/pair parsing
-    }
+    } catch {}
   }
 
   for (const entry of raw.split(/[\r\n;]+/)) {
@@ -244,7 +241,7 @@ export async function listAvailableModels(userEmail = '', { forceRefresh = false
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
     method: 'GET',
     headers: { 'x-goog-api-key': apiKey },
-    signal: AbortSignal.timeout(6000)
+    signal: AbortSignal.timeout(5000)
   });
 
   if (!res.ok) {
@@ -269,20 +266,11 @@ export async function listAvailableModels(userEmail = '', { forceRefresh = false
   return result;
 }
 
-function compareNewerModelDesc(a, b) {
-  const ver = (id) => {
-    const m = id.match(/gemini-(\d+(?:\.\d+)?)/i);
-    return m ? parseFloat(m[1]) : 0;
-  };
-  const diff = ver(b) - ver(a);
-  if (diff !== 0) return diff;
-  const aLite = /lite/i.test(a) ? 1 : 0;
-  const bLite = /lite/i.test(b) ? 1 : 0;
-  if (aLite !== bLite) return aLite - bLite;
-  return b.localeCompare(a);
-}
-
-async function resolveAutoCandidates(userEmail = '', apiKey = '', { knownKeyTier = '', forceTierProbe = false } = {}) {
+async function resolveAutoCandidates(
+  userEmail = '',
+  apiKey = '',
+  { knownKeyTier = '', knownWorkingModel = '', forceTierProbe = false } = {}
+) {
   const keyId = getKeyCacheId(apiKey);
   const tier = getEffectiveKeyTier(keyId, knownKeyTier, forceTierProbe);
   const skipPaidModels = tier === 'free';
@@ -302,21 +290,31 @@ async function resolveAutoCandidates(userEmail = '', apiKey = '', { knownKeyTier
     ordered.push(id);
   };
 
-  // Fast path: if we already have a verified working model for this key (and not force-probing), hit it #1 with zero /models call
+  // Fast path #1: warm server cache OR client-remembered working model -> ZERO /models HTTP round-trip!
   const cachedWorking = lastWorkingModelCache.get(keyId);
-  const hasWarmWinner =
+  const warmId = cachedWorking && Date.now() < cachedWorking.expiresAt ? cachedWorking.modelId : '';
+  const clientHintId =
     !forceTierProbe &&
-    cachedWorking &&
-    Date.now() < cachedWorking.expiresAt &&
-    !isModelInCooldown(keyId, cachedWorking.modelId) &&
-    !(skipPaidModels && isFlagshipPaidModel(cachedWorking.modelId));
+    knownWorkingModel &&
+    MODEL_ID_REGEX.test(knownWorkingModel) &&
+    !DEPRECATED_NEW_USER_MODELS.has(knownWorkingModel)
+      ? knownWorkingModel
+      : '';
 
-  if (hasWarmWinner) {
-    pushUnique(cachedWorking.modelId);
-    for (const fallback of FAST_LATEST_PRIORITY) pushUnique(fallback);
-    return ordered.slice(0, 6);
+  if (!forceTierProbe && (warmId || clientHintId)) {
+    if (warmId) pushUnique(warmId);
+    if (clientHintId) pushUnique(clientHintId);
+    for (const f of FAST_LATEST_PRIORITY) pushUnique(f);
+    if (ordered.length > 0) return ordered.slice(0, 6);
   }
 
+  // Fast path #2: when known to be Free Tier, skip /models lookup & paid probes completely!
+  if (skipPaidModels && !forceTierProbe) {
+    for (const f of FAST_LATEST_PRIORITY) pushUnique(f);
+    if (ordered.length > 0) return ordered.slice(0, 6);
+  }
+
+  // Discovery path (first-ever call or manual test): check /v1beta/models once (cached 15 min)
   let availableIds = [];
   try {
     const available = await listAvailableModels(userEmail, { forceRefresh: forceTierProbe });
@@ -326,11 +324,9 @@ async function resolveAutoCandidates(userEmail = '', apiKey = '', { knownKeyTier
   }
 
   const availSet = new Set(availableIds);
-
   if (availSet.size > 0) {
-    // 1. Only probe Paid/Flagship models if key is NOT known to be Free Tier!
     if (!skipPaidModels) {
-      const maxFlagship = tier === 'paid' ? 2 : 1; // Unknown tier: 1 quick probe (~0.3s); confirmed paid: top 2
+      const maxFlagship = tier === 'paid' ? 2 : 1;
       let added = 0;
       for (const p of FLAGSHIP_PRIORITY) {
         if (availSet.has(p) && !isModelInCooldown(keyId, p)) {
@@ -340,33 +336,21 @@ async function resolveAutoCandidates(userEmail = '', apiKey = '', { knownKeyTier
         }
       }
     }
-    // 2. Curated newest fast & lite models (immediately first when Free Tier!)
     for (const f of FAST_LATEST_PRIORITY) {
       if (availSet.has(f)) pushUnique(f);
     }
-    // 3. All discovered fast/lite models sorted newest version first
-    const discoveredFast = availableIds
-      .filter((id) => /(hydrogen|flash|lite)/i.test(id))
-      .sort(compareNewerModelDesc);
-    for (const id of discoveredFast) pushUnique(id);
-
-    // 4. Paid backup only if NOT Free Tier
-    if (!skipPaidModels) {
-      for (const id of availableIds.filter((x) => isFlagshipPaidModel(x)).sort(compareNewerModelDesc)) {
-        pushUnique(id);
-      }
+    for (const id of availableIds.filter((x) => /(flash|lite|hydrogen)/i.test(x))) {
+      pushUnique(id);
     }
   } else {
-    if (!skipPaidModels) {
-      pushUnique(FLAGSHIP_PRIORITY[0]);
-    }
+    if (!skipPaidModels) pushUnique(FLAGSHIP_PRIORITY[0]);
     for (const id of FAST_LATEST_PRIORITY) pushUnique(id);
   }
 
   if (ordered.length === 0) {
-    return ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+    return ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
   }
-  return ordered.slice(0, 8);
+  return ordered.slice(0, 6);
 }
 
 function buildModelRequestBody(requestBody, modelId, thinkingMode = 'auto') {
@@ -401,8 +385,78 @@ function buildModelRequestBody(requestBody, modelId, thinkingMode = 'auto') {
   return requestBody;
 }
 
+async function attemptSingleModel({ apiKey, keyId, modelId, requestBody, pref, externalSignal }) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
+  const timeoutMs = isFlagshipPaidModel(modelId) ? 16000 : 12000;
+  const startedAt = Date.now();
+
+  const sendOnce = async (thinkingMode) => {
+    const payload = buildModelRequestBody(requestBody, modelId, thinkingMode);
+    const timeoutSig = AbortSignal.timeout(timeoutMs);
+    const signal = externalSignal && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([timeoutSig, externalSignal])
+      : timeoutSig;
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify(payload),
+      signal
+    });
+  };
+
+  try {
+    let res = await sendOnce('auto');
+
+    if (res.status === 400) {
+      const errJson = await res.json().catch(() => ({}));
+      const msg400 = errJson?.error?.message || '';
+      if (/thinking/i.test(msg400)) {
+        if (/minimal/i.test(msg400)) {
+          res = await sendOnce('low');
+        }
+        if (res.status === 400) {
+          res = await sendOnce('none');
+        }
+      } else {
+        const safeMsg = redactSecrets(msg400 || 'HTTP 400');
+        markModelCooldown(keyId, modelId, 400, msg400);
+        return { ok: false, modelId, status: 400, error: safeMsg, elapsedMs: Date.now() - startedAt, retryable: pref === 'auto' };
+      }
+    }
+
+    if (res.ok) {
+      const data = await res.json();
+      if (isFlagshipPaidModel(modelId)) {
+        markKeyAsPaidTier(keyId);
+      }
+      if (pref === 'auto') {
+        lastWorkingModelCache.set(keyId, { modelId, expiresAt: Date.now() + WORKING_MODEL_TTL_MS });
+      }
+      return { ok: true, modelId, data, elapsedMs: Date.now() - startedAt };
+    }
+
+    const errJson = await res.json().catch(() => ({}));
+    const rawMsg = errJson?.error?.message || `HTTP ${res.status}`;
+    const safeMsg = redactSecrets(rawMsg);
+    markModelCooldown(keyId, modelId, res.status, rawMsg);
+    const retryable = pref === 'auto' && [400, 403, 404, 429, 500, 503, 504].includes(res.status);
+    return { ok: false, modelId, status: res.status, error: safeMsg, elapsedMs: Date.now() - startedAt, retryable };
+  } catch (err) {
+    if (externalSignal?.aborted) {
+      return { ok: false, modelId, status: 499, error: 'cancelled_by_winner', elapsedMs: Date.now() - startedAt, retryable: true };
+    }
+    const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+    const safeMsg = isTimeout ? `逾時（超過 ${Math.round(timeoutMs / 1000)} 秒）` : redactSecrets(err?.message || '連線錯誤');
+    markModelCooldown(keyId, modelId, isTimeout ? 504 : 500, safeMsg);
+    return { ok: false, modelId, status: isTimeout ? 504 : 500, error: safeMsg, elapsedMs: Date.now() - startedAt, retryable: pref === 'auto' };
+  }
+}
+
 export async function callGeminiGenerateContent(requestBody, modelPreference = 'auto', userEmail = '', options = {}) {
-  const { knownKeyTier = '', forceTierProbe = false } = options || {};
+  const { knownKeyTier = '', knownWorkingModel = '', forceTierProbe = false } = options || {};
   const { apiKey, keySource } = resolveServerGeminiKey(userEmail);
   if (!apiKey) {
     throw new Error('伺服器尚未設定此帳號對應的 GEMINI_API_KEY 環境變數，請先於 Vercel Dashboard 新增');
@@ -411,86 +465,109 @@ export async function callGeminiGenerateContent(requestBody, modelPreference = '
   const keyId = getKeyCacheId(apiKey);
   const pref = sanitizeModelPreference(modelPreference);
   const candidates = pref === 'auto'
-    ? await resolveAutoCandidates(userEmail, apiKey, { knownKeyTier, forceTierProbe })
+    ? await resolveAutoCandidates(userEmail, apiKey, { knownKeyTier, knownWorkingModel, forceTierProbe })
     : [pref];
+
+  const totalStart = Date.now();
+  const attempts = [];
   const errors = [];
 
-  for (const modelId of candidates) {
-    // If a prior flagship probe in this same loop already revealed Free Tier, skip any remaining paid models instantly!
+  // In auto mode, if candidate[0] is slow (>5.5s) and candidate[1] is a fast non-paid model, run a hedged race!
+  let i = 0;
+  while (i < candidates.length) {
+    const modelId = candidates[i];
     if (pref === 'auto' && keyTierCache.get(keyId)?.tier === 'free' && isFlagshipPaidModel(modelId)) {
+      i++;
       continue;
     }
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
-    const isLite = /lite/i.test(modelId);
-    const timeoutMs = isLite ? 22000 : 28000;
+    // Check if we can hedge with the next fast candidate (only when current is NOT a fast-fail paid probe on unknown tier)
+    const nextModelId =
+      pref === 'auto' && i + 1 < candidates.length && !isFlagshipPaidModel(candidates[i + 1])
+        ? candidates[i + 1]
+        : null;
 
-    const sendOnce = async (thinkingMode) => {
-      const payload = buildModelRequestBody(requestBody, modelId, thinkingMode);
-      return fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs)
+    if (nextModelId && !isFlagshipPaidModel(modelId)) {
+      const ctrlA = new AbortController();
+      const ctrlB = new AbortController();
+      const pA = attemptSingleModel({ apiKey, keyId, modelId, requestBody, pref, externalSignal: ctrlA.signal });
+
+      let hedgeTimer = null;
+      const raceGate = new Promise((resolve) => {
+        hedgeTimer = setTimeout(() => resolve({ hedgeTrigger: true }), HEDGE_DELAY_MS);
       });
-    };
 
-    try {
-      let res = await sendOnce('auto');
+      const firstOutcome = await Promise.race([pA, raceGate]);
+      clearTimeout(hedgeTimer);
 
-      if (res.status === 400) {
-        const errJson = await res.json().catch(() => ({}));
-        const msg400 = errJson?.error?.message || '';
-        if (/thinking/i.test(msg400)) {
-          if (/minimal/i.test(msg400)) {
-            res = await sendOnce('low');
+      if (!firstOutcome.hedgeTrigger) {
+        if (firstOutcome.ok) {
+          attempts.push(`${firstOutcome.modelId}:ok(${firstOutcome.elapsedMs}ms)`);
+          const detectedTier = keyTierCache.get(keyId)?.tier || 'free';
+          console.log(`[gemini] ok model=${firstOutcome.modelId} total=${Date.now() - totalStart}ms tier=${detectedTier} attempts=${attempts.join(',')}`);
+          return { data: firstOutcome.data, usedModel: firstOutcome.modelId, keySource, keyTier: detectedTier };
+        }
+        attempts.push(`${firstOutcome.modelId}:err${firstOutcome.status}(${firstOutcome.elapsedMs}ms)`);
+        errors.push(`${firstOutcome.modelId}: ${firstOutcome.error}`);
+        i++;
+        continue;
+      }
+
+      // Candidate A is taking > 5.5s -> launch Candidate B concurrently and take the first winner!
+      const pB = attemptSingleModel({ apiKey, keyId, modelId: nextModelId, requestBody, pref, externalSignal: ctrlB.signal });
+      const winner = await new Promise((resolve) => {
+        let settled = false;
+        let failedCount = 0;
+        const failResults = [];
+        const onDone = (res, otherCtrl) => {
+          if (settled) return;
+          if (res.ok) {
+            settled = true;
+            try { otherCtrl.abort(); } catch {}
+            resolve({ ok: true, res });
+          } else {
+            failResults.push(res);
+            failedCount++;
+            if (failedCount >= 2) {
+              settled = true;
+              resolve({ ok: false, failResults });
+            }
           }
-          if (res.status === 400) {
-            res = await sendOnce('none');
-          }
-        } else {
-          const safeMsg = redactSecrets(msg400 || 'HTTP 400');
-          errors.push(`${modelId}: ${safeMsg}`);
-          markModelCooldown(keyId, modelId, 400, msg400);
-          if (pref !== 'auto') throw new Error(`Gemini API 錯誤 (${modelId}, 400): ${safeMsg}`);
-          continue;
-        }
+        };
+        pA.then((r) => onDone(r, ctrlB));
+        pB.then((r) => onDone(r, ctrlA));
+      });
+
+      if (winner.ok) {
+        const w = winner.res;
+        attempts.push(`${w.modelId}:ok-hedged(${w.elapsedMs}ms)`);
+        const detectedTier = keyTierCache.get(keyId)?.tier || 'free';
+        console.log(`[gemini] ok-hedged model=${w.modelId} total=${Date.now() - totalStart}ms tier=${detectedTier} attempts=${attempts.join(',')}`);
+        return { data: w.data, usedModel: w.modelId, keySource, keyTier: detectedTier };
       }
 
-      if (res.ok) {
-        const data = await res.json();
-        if (isFlagshipPaidModel(modelId)) {
-          markKeyAsPaidTier(keyId);
-        }
-        if (pref === 'auto') {
-          lastWorkingModelCache.set(keyId, { modelId, expiresAt: Date.now() + WORKING_MODEL_TTL_MS });
-        }
-        const detectedTier = keyTierCache.get(keyId)?.tier || (isFlagshipPaidModel(modelId) ? 'paid' : 'free');
-        return { data, usedModel: modelId, keySource, keyTier: detectedTier };
+      for (const fr of winner.failResults) {
+        attempts.push(`${fr.modelId}:err${fr.status}(${fr.elapsedMs}ms)`);
+        errors.push(`${fr.modelId}: ${fr.error}`);
       }
-
-      const errJson = await res.json().catch(() => ({}));
-      const rawMsg = errJson?.error?.message || `HTTP ${res.status}`;
-      const safeMsg = redactSecrets(rawMsg);
-      errors.push(`${modelId}: ${safeMsg}`);
-      markModelCooldown(keyId, modelId, res.status, rawMsg);
-
-      const canFallback = pref === 'auto' && [400, 403, 404, 429, 500, 503, 504].includes(res.status);
-      if (!canFallback) {
-        throw new Error(`Gemini API 錯誤 (${modelId}, ${res.status}): ${safeMsg}`);
-      }
-    } catch (err) {
-      const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
-      const safeMsg = isTimeout ? `逾時（超過 ${Math.round(timeoutMs / 1000)} 秒）` : redactSecrets(err?.message || '連線錯誤');
-      errors.push(`${modelId}: ${safeMsg}`);
-      markModelCooldown(keyId, modelId, isTimeout ? 504 : 500, safeMsg);
-      if (pref !== 'auto') {
-        throw new Error(`Gemini API 連線失敗 (${modelId}): ${safeMsg}`);
-      }
+      i += 2;
+      continue;
     }
+
+    const res = await attemptSingleModel({ apiKey, keyId, modelId, requestBody, pref });
+    if (res.ok) {
+      attempts.push(`${res.modelId}:ok(${res.elapsedMs}ms)`);
+      const detectedTier = keyTierCache.get(keyId)?.tier || (isFlagshipPaidModel(res.modelId) ? 'paid' : 'free');
+      console.log(`[gemini] ok model=${res.modelId} total=${Date.now() - totalStart}ms tier=${detectedTier} attempts=${attempts.join(',')}`);
+      return { data: res.data, usedModel: res.modelId, keySource, keyTier: detectedTier };
+    }
+
+    attempts.push(`${res.modelId}:err${res.status}(${res.elapsedMs}ms)`);
+    errors.push(`${res.modelId}: ${res.error}`);
+    if (!res.retryable) {
+      throw new Error(`Gemini API 錯誤 (${res.modelId}, ${res.status}): ${res.error}`);
+    }
+    i++;
   }
 
   throw new Error(`自動模式嘗試候選模型皆失敗：${errors.slice(0, 3).join(' | ')}`);

@@ -37,6 +37,7 @@ export async function POST(request) {
     const remark = typeof body.remark === 'string' ? body.remark.trim().slice(0, 200) : '';
     const modelPref = typeof body.model === 'string' ? body.model : 'auto';
     const knownKeyTier = body.knownKeyTier === 'free' || body.knownKeyTier === 'paid' ? body.knownKeyTier : '';
+    const knownWorkingModel = typeof body.knownWorkingModel === 'string' ? body.knownWorkingModel.trim().slice(0, 80) : '';
 
     const promptText = `你是一位專業的運動生理與體能教練。請根據以下運動紀錄，精準估算本次運動消耗的熱量（kcal）：
 - 運動項目：${exerciseType}
@@ -61,7 +62,7 @@ export async function POST(request) {
       }
     };
 
-    const { data, usedModel, keySource, keyTier } = await callGeminiGenerateContent(requestBody, modelPref, user.email, { knownKeyTier });
+    const { data, usedModel, keySource, keyTier } = await callGeminiGenerateContent(requestBody, modelPref, user.email, { knownKeyTier, knownWorkingModel });
     const parsed = extractGeminiJson(data);
 
     return jsonResponse({

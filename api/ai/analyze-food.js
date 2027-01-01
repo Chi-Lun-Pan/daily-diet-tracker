@@ -362,6 +362,7 @@ export async function POST(request) {
     const userHint = typeof body.userHint === 'string' ? body.userHint.trim().slice(0, 300) : '';
     const modelPref = typeof body.model === 'string' ? body.model : 'auto';
     const knownKeyTier = body.knownKeyTier === 'free' || body.knownKeyTier === 'paid' ? body.knownKeyTier : '';
+    const knownWorkingModel = typeof body.knownWorkingModel === 'string' ? body.knownWorkingModel.trim().slice(0, 80) : '';
 
     const hintInstruction = userHint
       ? `\n\n【使用者補充說明（最高優先依據，請務必以此為準再結合照片精算）】：\n「${userHint}」`
@@ -409,7 +410,7 @@ export async function POST(request) {
       }
     };
 
-    const { data, usedModel, keySource, keyTier } = await callGeminiGenerateContent(requestBody, modelPref, user.email, { knownKeyTier });
+    const { data, usedModel, keySource, keyTier } = await callGeminiGenerateContent(requestBody, modelPref, user.email, { knownKeyTier, knownWorkingModel });
     const parsed = extractGeminiJson(data);
     const result = sanitizeAndReconcileFood(parsed, userHint);
 
