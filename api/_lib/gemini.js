@@ -1,9 +1,10 @@
 const AUTO_MODEL_PRIORITY = [
-  'gemini-2.5-pro',
-  'gemini-3.1-pro-preview',
-  'gemini-3-pro-preview',
   'gemini-4-neon',
   'gemini-4-carbon',
+  'gemini-4-hydrogen',
+  'gemini-3.1-pro-preview',
+  'gemini-3-pro-preview',
+  'gemini-2.5-pro',
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.0-flash'
@@ -176,15 +177,19 @@ async function resolveAutoCandidates(userEmail = '') {
   try {
     const available = await listAvailableModels(userEmail);
     const availableIds = new Set(available.map((m) => m.id));
-    // 1. Pro-first curated priority
+    // 1. Newest flagship / Pro-first curated priority (Neon -> Carbon -> Gemini 3/2.5 Pro -> Flash)
     for (const preferred of AUTO_MODEL_PRIORITY) {
       if (availableIds.has(preferred)) pushUnique(preferred);
     }
-    // 2. Any other Pro models available on this user's plan
+    // 2. Any other newer Gemini 4 / Neon / Carbon / Gemini 3 models available on this user's plan
+    for (const m of available) {
+      if (/(neon|carbon|hydrogen|gemini-4|gemini-3)/i.test(m.id)) pushUnique(m.id);
+    }
+    // 3. Any other Pro models available on this user's plan
     for (const m of available) {
       if (/pro/i.test(m.id)) pushUnique(m.id);
     }
-    // 3. Flash models as fast fallback if Pro hits quota
+    // 4. Flash models as fast fallback if flagship/Pro hits quota
     for (const m of available) {
       if (/flash/i.test(m.id)) pushUnique(m.id);
     }
@@ -198,7 +203,7 @@ async function resolveAutoCandidates(userEmail = '') {
   for (const fallback of AUTO_MODEL_PRIORITY) {
     pushUnique(fallback);
   }
-  return ordered.slice(0, 8);
+  return ordered.slice(0, 10);
 }
 
 export async function callGeminiGenerateContent(requestBody, modelPreference = 'auto', userEmail = '') {
