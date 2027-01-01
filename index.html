@@ -5983,10 +5983,10 @@
             const safeUrl = sanitizeSafeImageDataUrl(dataUrl);
             if (!safeUrl) return null;
 
-            // Fit photo (aspect-ratio preserved, centered) onto a crisp 276x240 JPEG canvas
-            // matching Col D (138px) x Row 90pt (120px) so standard twoCellAnchor D(row):D(row)
-            // renders centered & undistorted in Excel, iOS QuickLook/LINE, Numbers, Google Sheets & WPS.
-            const targetW = 276;
+            // Fit photo (aspect-ratio preserved, centered) onto a crisp 304x240 JPEG canvas
+            // matching Col D (width 19 ~ 115pt) x Row Height 90pt so standard twoCellAnchor
+            // AND absolute <a:xfrm><a:off>/<a:ext> render centered & undistorted in LINE/iOS QuickLook, Numbers, Excel & Google Sheets.
+            const targetW = 304;
             const targetH = 240;
             const pad = 10;
             try {
@@ -6083,11 +6083,14 @@
                     fixedInner = fixedInner.replace(/<\/xdr:blipFill>/, '<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>');
                 }
 
-                // 3. Fix ExcelJS 4.4.0 Issue #2986: replace <a:ext cx="0" cy="0"/> or empty <xdr:spPr> with real non-zero EMUs
-                //    so iOS QuickLook (LINE preview / Files), Apple Numbers, macOS Preview & WPS render the image!
-                const cx = Math.max(95250, Math.round(meta.cx || 1257300));
-                const cy = Math.max(95250, Math.round(meta.cy || 1085850));
-                const validSpPr = `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>`;
+                // 3. Fix ExcelJS 4.4.0 Issue #2986: replace <a:off x="0" y="0"/><a:ext cx="0" cy="0"/> or empty <xdr:spPr>
+                //    with real absolute worksheet EMU position (offX, offY) and size (cx, cy) so iOS QuickLook (LINE preview / Files),
+                //    Apple Numbers, macOS Preview & WPS place each photo accurately inside its exact cell instead of stacking at (0,0)!
+                const offX = Math.max(0, Math.round(meta.offX || 0));
+                const offY = Math.max(0, Math.round(meta.offY || 0));
+                const cx = Math.max(95250, Math.round(meta.cx || 1350000));
+                const cy = Math.max(95250, Math.round(meta.cy || 1066800));
+                const validSpPr = `<xdr:spPr><a:xfrm><a:off x="${offX}" y="${offY}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>`;
                 if (/<xdr:spPr(?:\s[^>]*)?\/>|<xdr:spPr(?:\s[^>]*)?>[\s\S]*?<\/xdr:spPr>/.test(fixedInner)) {
                     fixedInner = fixedInner.replace(/<xdr:spPr(?:\s[^>]*)?\/>|<xdr:spPr(?:\s[^>]*)?>[\s\S]*?<\/xdr:spPr>/, validSpPr);
                 } else {
@@ -6257,6 +6260,18 @@
                 let embeddedImages = 0;
                 const embeddedImageMetas = [];
 
+                // Track exact worksheet EMU geometry for <a:xfrm><a:off x="..." y="..."/> (required by iOS QuickLook / LINE preview)
+                // Row 1 = 34pt, Row 2 = 26pt -> data rows start at 60pt; Col A(13)+B(8)+C(12) = 33 char-units (~6.06pt/unit in OOXML/QuickLook)
+                const EMU_PER_PT = 12700;
+                const EMU_PER_CHAR_W = Math.round(6.06 * EMU_PER_PT); // 76,962 EMU per Excel col-width unit
+                const colDStartEmu = (13 + 8 + 12) * EMU_PER_CHAR_W;   // ~2,539,746 EMU
+                const colDWidthEmu = 19 * EMU_PER_CHAR_W;              // ~1,462,278 EMU (~115pt)
+                const imgCxEmu = 1350000;                              // ~106.3pt (fits cleanly inside 115pt Col D)
+                const imgCyEmu = 1066800;                              // 84.0pt (fits cleanly inside 90pt row)
+                const imgPadXEmu = Math.round((colDWidthEmu - imgCxEmu) / 2); // ~56,139 EMU (~4.4pt)
+                const imgPadYEmu = Math.round((90 * EMU_PER_PT - imgCyEmu) / 2); // 38,100 EMU (3pt)
+                let curRowTopPt = 34 + 26; // Row 1 (34pt) + Row 2 (26pt)
+
                 for (let i = 0; i < sortedRecords.length; i++) {
                     const rec = sortedRecords[i];
                     const st = dailyStatusMap[rec.rawDate];
@@ -6282,7 +6297,10 @@
 
                     const rowIndex = row.number; // 1-indexed
                     const hasImg = Boolean(safeImgSrc);
-                    row.height = hasImg ? 90 : 28;
+                    const rowHeightPt = hasImg ? 90 : 28;
+                    row.height = rowHeightPt;
+                    const thisRowTopPt = curRowTopPt;
+                    curRowTopPt += rowHeightPt;
 
                     const isEven = i % 2 === 1;
                     row.eachCell({ includeEmpty: true }, (cell, colNum) => {
@@ -6313,20 +6331,18 @@
                                 extension: preparedImg.extension
                             });
 
-                            const EMU_PER_PX = 9525;
                             const r0 = rowIndex - 1; // 0-indexed row (>= 2)
-                            const insetEmu = 3 * EMU_PER_PX;
-                            const cxEmu = (preparedImg.displayW || 132) * EMU_PER_PX;
-                            const cyEmu = (preparedImg.displayH || 114) * EMU_PER_PX;
+                            const absOffX = colDStartEmu + imgPadXEmu;
+                            const absOffY = Math.round(thisRowTopPt * EMU_PER_PT) + imgPadYEmu;
 
                             ws1.addImage(imageId, {
                                 tl: {
                                     col: 3,
                                     row: r0,
                                     nativeCol: 3,
-                                    nativeColOff: insetEmu,
+                                    nativeColOff: imgPadXEmu,
                                     nativeRow: r0,
-                                    nativeRowOff: insetEmu
+                                    nativeRowOff: imgPadYEmu
                                 },
                                 br: {
                                     col: 4,
@@ -6341,8 +6357,10 @@
                             embeddedImageMetas.push({
                                 bytes: preparedImg.bytes,
                                 extension: preparedImg.extension,
-                                cx: cxEmu,
-                                cy: cyEmu
+                                offX: absOffX,
+                                offY: absOffY,
+                                cx: imgCxEmu,
+                                cy: imgCyEmu
                             });
                             embeddedImages++;
                         }
