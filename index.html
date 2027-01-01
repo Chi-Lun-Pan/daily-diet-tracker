@@ -507,11 +507,11 @@
                         </div>
 
                         <!-- Mobile Direct Camera & Album Buttons -->
-                        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFiles(this.files)">
-                        <input type="file" id="fileInput" multiple accept="image/*" class="hidden" onchange="handleFiles(this.files)">
+                        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="stagePhotoFiles(this.files)">
+                        <input type="file" id="fileInput" multiple accept="image/*" class="hidden" onchange="stagePhotoFiles(this.files)">
 
                         <div class="grid grid-cols-2 gap-2.5 sm:hidden">
-                            <button type="button" onclick="document.getElementById('cameraInput').click()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                            <button type="button" onclick="document.getElementById('cameraInput').click()" class="bg-emerald-50 hover:bg-emerald-100 active:scale-[0.98] text-emerald-800 border border-emerald-300 font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
                                 <span>📸</span> 立即拍照
                             </button>
                             <button type="button" onclick="document.getElementById('fileInput').click()" class="bg-white hover:bg-emerald-50 active:scale-[0.98] text-emerald-700 border border-emerald-300 font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
@@ -520,15 +520,32 @@
                         </div>
 
                         <div id="dropZone"
-                            class="hidden sm:block border-2 border-dashed border-slate-300 rounded-xl p-7 text-center hover:border-emerald-500 transition-all cursor-pointer bg-slate-50/70"
+                            class="hidden sm:block border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-emerald-500 transition-all cursor-pointer bg-slate-50/70"
                             onclick="document.getElementById('fileInput').click()">
                             <div class="flex flex-col items-center justify-center pointer-events-none">
-                                <svg class="w-10 h-10 text-emerald-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="w-9 h-9 text-emerald-600 mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                                 </svg>
-                                <p class="text-sm font-semibold text-slate-700">點擊上傳、拖曳圖片到此，或直接 <kbd class="px-1.5 py-0.5 text-xs bg-white border border-slate-300 rounded shadow-sm">Ctrl+V</kbd> 貼上截圖</p>
-                                <p class="text-xs text-slate-500 mt-1">支援多張上傳，自動壓縮最佳化並嵌入原生 Excel</p>
+                                <p class="text-sm font-semibold text-slate-700">點擊挑選照片、拖曳圖片到此，或直接 <kbd class="px-1.5 py-0.5 text-xs bg-white border border-slate-300 rounded shadow-sm">Ctrl+V</kbd> 貼上截圖</p>
+                                <p class="text-xs text-slate-500 mt-1">可先選照片再補填上方描述與食用比例，確認無誤後按下方按鈕上傳</p>
                             </div>
+                        </div>
+
+                        <!-- Staged Photo Previews -->
+                        <div id="stagedPhotosWrapper" class="hidden bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-emerald-800">📷 待上傳照片（已選 <span id="stagedPhotosCount">0</span> 張）</span>
+                                <button type="button" onclick="clearStagedPhotos()" class="text-slate-500 hover:text-red-600 underline">清空已選</button>
+                            </div>
+                            <div id="stagedPhotosContainer" class="flex flex-wrap gap-2"></div>
+                        </div>
+
+                        <!-- Explicit Upload & Add Button -->
+                        <div class="flex justify-end pt-1">
+                            <button type="button" id="confirmUploadMealBtn" onclick="confirmUploadStagedPhotos()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold px-6 py-3 sm:py-2.5 rounded-xl text-sm shadow-md transition flex items-center justify-center gap-2">
+                                <span>📤</span>
+                                <span id="confirmUploadMealBtnText">確認上傳並新增餐點</span>
+                            </button>
                         </div>
                     </div>
 
@@ -887,6 +904,20 @@
         </div>
     </div>
 
+    <!-- Custom In-App Confirm Modal (Works in all mobile browsers & LINE webview) -->
+    <div id="confirmDialogModal" onclick="if(event.target===this) resolveConfirmDialog(false)" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+            <div class="p-5 space-y-2">
+                <h3 id="confirmDialogTitle" class="font-bold text-base text-slate-800">確認操作</h3>
+                <p id="confirmDialogMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
+                <button type="button" onclick="resolveConfirmDialog(false)" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg transition">取消</button>
+                <button type="button" id="confirmDialogOkBtn" onclick="resolveConfirmDialog(true)" class="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-sm transition">確定刪除</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Image Lightbox Modal -->
     <div id="lightboxModal" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-zoom-out">
         <div class="relative max-w-3xl max-h-[90vh]" onclick="event.stopPropagation()">
@@ -934,6 +965,31 @@
 
         let analyzingIds = new Set();
         let replacePhotoTargetId = null;
+        let stagedPhotos = [];
+        let confirmDialogResolver = null;
+
+        function showConfirmDialog(message, title = '確認刪除', okLabel = '確定刪除', isDanger = true) {
+            return new Promise((resolve) => {
+                confirmDialogResolver = resolve;
+                document.getElementById('confirmDialogTitle').textContent = title;
+                document.getElementById('confirmDialogMessage').textContent = message;
+                const okBtn = document.getElementById('confirmDialogOkBtn');
+                okBtn.textContent = okLabel;
+                okBtn.className = isDanger
+                    ? 'px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-sm transition'
+                    : 'px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm transition';
+                document.getElementById('confirmDialogModal').classList.remove('hidden');
+            });
+        }
+
+        function resolveConfirmDialog(answer) {
+            document.getElementById('confirmDialogModal').classList.add('hidden');
+            if (confirmDialogResolver) {
+                const fn = confirmDialogResolver;
+                confirmDialogResolver = null;
+                fn(Boolean(answer));
+            }
+        }
 
         // ============================================================
         // 2. Date & Escape Utilities (Local Timezone Safe)
@@ -1063,6 +1119,10 @@
                         };
                         req.onsuccess = (e) => {
                             this.db = e.target.result;
+                            this.db.onversionchange = () => {
+                                try { this.db.close(); } catch {}
+                                this.db = null;
+                            };
                             resolve();
                         };
                         req.onerror = () => {
@@ -1143,10 +1203,18 @@
                     return;
                 }
                 return new Promise((resolve) => {
-                    const tx = this.db.transaction('workouts', 'readwrite');
-                    tx.objectStore('workouts').delete(id);
-                    tx.oncomplete = () => resolve();
-                    tx.onerror = () => resolve();
+                    try {
+                        if (!this.db.objectStoreNames.contains('workouts')) { resolve(); return; }
+                        const tx = this.db.transaction('workouts', 'readwrite');
+                        const store = tx.objectStore('workouts');
+                        store.delete(id);
+                        if (/^\d+$/.test(String(id))) store.delete(Number(id));
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => resolve();
+                    } catch {
+                        this._saveFallback();
+                        resolve();
+                    }
                 });
             },
 
@@ -1156,10 +1224,15 @@
                     return;
                 }
                 return new Promise((resolve, reject) => {
-                    const tx = this.db.transaction('records', 'readwrite');
-                    tx.objectStore('records').put(record);
-                    tx.oncomplete = () => resolve();
-                    tx.onerror = (e) => reject(e);
+                    try {
+                        const tx = this.db.transaction('records', 'readwrite');
+                        tx.objectStore('records').put(record);
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = (e) => reject(e);
+                    } catch (err) {
+                        this._saveFallback();
+                        resolve();
+                    }
                 });
             },
 
@@ -1169,10 +1242,17 @@
                     return;
                 }
                 return new Promise((resolve) => {
-                    const tx = this.db.transaction('records', 'readwrite');
-                    tx.objectStore('records').delete(id);
-                    tx.oncomplete = () => resolve();
-                    tx.onerror = () => resolve();
+                    try {
+                        const tx = this.db.transaction('records', 'readwrite');
+                        const store = tx.objectStore('records');
+                        store.delete(id);
+                        if (/^\d+$/.test(String(id))) store.delete(Number(id));
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => resolve();
+                    } catch {
+                        this._saveFallback();
+                        resolve();
+                    }
                 });
             },
 
@@ -1645,7 +1725,7 @@
         }
 
         async function analyzeRecordWithAI(id, silent = false) {
-            const rec = records.find(r => r.id === id);
+            const rec = records.find(r => String(r.id) === String(id));
             if (!rec || !rec.imageSrc) {
                 if (!silent) showToast('此筆紀錄沒有照片可供辨識', 'warning');
                 return false;
@@ -1806,8 +1886,9 @@
             renderExerciseHistoryDropdown();
         }
 
-        function clearExerciseHistory() {
-            if (!confirm('確定要清除「過往運動項目」的下拉記憶嗎？（不會刪除已記錄的運動資料）')) return;
+        async function clearExerciseHistory() {
+            const ok = await showConfirmDialog('確定要清除「過往運動項目」的下拉記憶嗎？（不會刪除已記錄的運動資料）', '清除下拉記憶', '確定清除', true);
+            if (!ok) return;
             settings.exerciseHistory = [];
             persistSettings();
             renderExerciseHistoryDropdown();
@@ -1984,7 +2065,7 @@
         }
 
         async function analyzeWorkoutWithAI(id) {
-            const item = workouts.find(w => w.id === id);
+            const item = workouts.find(w => String(w.id) === String(id));
             if (!item) return;
             if (!settings.apiKey || !settings.apiKey.trim()) {
                 showToast('請先設定 Gemini API Key 才能使用 AI 分析', 'warning');
@@ -2017,25 +2098,26 @@
         }
 
         async function updateWorkoutField(id, field, val) {
-            const item = workouts.find(w => w.id === id);
+            const item = workouts.find(w => String(w.id) === String(id));
             if (!item) return;
             item[field] = val;
-            await StorageDB.saveWorkout(item);
-            if (field === 'exerciseType') rememberExerciseType(val);
             renderDashboard();
             if (field === 'rawDate' || field === 'caloriesBurned' || field === 'durationMin' || field === 'steps') {
                 renderWorkouts();
             }
+            try { await StorageDB.saveWorkout(item); } catch (e) { console.warn(e); }
+            if (field === 'exerciseType') rememberExerciseType(val);
         }
 
         async function deleteWorkoutRecord(id) {
-            if (!confirm('確定要刪除這筆運動紀錄嗎？')) return;
-            workouts = workouts.filter(w => w.id !== id);
-            await StorageDB.deleteWorkout(id);
+            const ok = await showConfirmDialog('確定要刪除這筆運動紀錄嗎？', '刪除運動紀錄', '確定刪除', true);
+            if (!ok) return;
+            workouts = workouts.filter(w => String(w.id) !== String(id));
             renderWorkouts();
             renderRecords();
             renderDashboard();
             showToast('已刪除該筆運動紀錄', 'info');
+            try { await StorageDB.deleteWorkout(id); } catch (e) { console.warn(e); }
         }
 
         function setWorkoutViewMode(mode) {
@@ -2276,13 +2358,14 @@
 
         async function deleteDailyStatus(date, event) {
             if (event) event.stopPropagation();
-            if (!confirm(`確定要刪除 ${date} 的喝水與排便紀錄嗎？`)) return;
+            const ok = await showConfirmDialog(`確定要刪除 ${date} 的喝水與排便紀錄嗎？`, '刪除身體狀態', '確定刪除', true);
+            if (!ok) return;
             delete dailyStatusMap[date];
-            await StorageDB.deleteDailyStatus(date);
             renderDailyStatusBadges();
             renderDashboard();
             renderRecords();
             showToast(`已刪除 ${date} 的身體狀態`, 'info');
+            try { await StorageDB.deleteDailyStatus(date); } catch (e) { console.warn(e); }
         }
 
         function selectDateFromBadge(date) {
@@ -2704,10 +2787,81 @@
             }
         }
 
-        async function handleFiles(fileList) {
+        async function stagePhotoFiles(fileList) {
             const files = Array.from(fileList || []).filter(f => f.type && f.type.startsWith('image/'));
+            document.getElementById('fileInput').value = '';
+            const camInput = document.getElementById('cameraInput');
+            if (camInput) camInput.value = '';
+
             if (files.length === 0) {
                 showToast('請選擇圖片檔案', 'warning');
+                return;
+            }
+
+            for (const file of files) {
+                try {
+                    const compressed = await compressImageFile(file);
+                    stagedPhotos.push({
+                        id: generateId(),
+                        name: (file.name || '').replace(/\.[^/.]+$/, '').trim(),
+                        dataUrl: compressed.dataUrl,
+                        width: compressed.width,
+                        height: compressed.height
+                    });
+                } catch (err) {
+                    showToast(`圖片「${file.name}」處理失敗：${err.message}`, 'error');
+                }
+            }
+            renderStagedPhotos();
+        }
+
+        function removeStagedPhoto(stagedId) {
+            stagedPhotos = stagedPhotos.filter(p => String(p.id) !== String(stagedId));
+            renderStagedPhotos();
+        }
+
+        function clearStagedPhotos() {
+            stagedPhotos = [];
+            renderStagedPhotos();
+        }
+
+        function renderStagedPhotos() {
+            const wrapper = document.getElementById('stagedPhotosWrapper');
+            const container = document.getElementById('stagedPhotosContainer');
+            const countEl = document.getElementById('stagedPhotosCount');
+            const btnText = document.getElementById('confirmUploadMealBtnText');
+            if (!wrapper || !container) return;
+
+            if (countEl) countEl.textContent = stagedPhotos.length;
+            if (btnText) {
+                btnText.textContent = stagedPhotos.length > 0
+                    ? `確認上傳並新增餐點（${stagedPhotos.length} 張照片）`
+                    : '確認上傳並新增餐點';
+            }
+
+            if (stagedPhotos.length === 0) {
+                wrapper.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+
+            wrapper.classList.remove('hidden');
+            container.innerHTML = '';
+            stagedPhotos.forEach(p => {
+                const safeId = escapeHtml(p.id);
+                const tile = document.createElement('div');
+                tile.className = 'relative w-20 h-20 rounded-xl overflow-hidden border border-emerald-300 bg-white shadow-sm';
+                tile.innerHTML = `
+                    <img src="${p.dataUrl}" class="w-full h-full object-cover" alt="預覽照片">
+                    <button type="button" onclick="removeStagedPhoto('${safeId}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center leading-none">&times;</button>
+                `;
+                container.appendChild(tile);
+            });
+        }
+
+        async function confirmUploadStagedPhotos() {
+            if (stagedPhotos.length === 0) {
+                showToast('請先拍照或選擇餐點照片，再按上傳！（若無照片可切換至「純文字手動新增」）', 'warning', 4000);
                 return;
             }
 
@@ -2719,45 +2873,40 @@
             const portionRatio = Number(portionSelect ? portionSelect.value : 1) || 1;
             const shouldAutoAI = settings.autoAnalyze && Boolean(settings.apiKey && settings.apiKey.trim());
 
+            const toUpload = [...stagedPhotos];
             const createdIds = [];
-            for (const file of files) {
-                try {
-                    const compressed = await compressImageFile(file);
-                    const cleanFileName = (file.name || '').replace(/\.[^/.]+$/, '').trim();
-                    const initialName = userHint || (cleanFileName && !/^image$/i.test(cleanFileName) ? cleanFileName : '餐點照片（待編輯）');
-                    const newRecord = {
-                        id: generateId(),
-                        rawDate: dateVal,
-                        mealType: mealTypeVal,
-                        foodName: initialName,
-                        userHint,
-                        portionRatio,
-                        baseCalories: 450,
-                        baseProtein: 25,
-                        baseFat: 12,
-                        baseCarbs: 55,
-                        calories: Math.round(450 * portionRatio),
-                        protein: Math.round(25 * portionRatio * 10) / 10,
-                        fat: Math.round(12 * portionRatio * 10) / 10,
-                        carbs: Math.round(55 * portionRatio * 10) / 10,
-                        remark: shouldAutoAI ? '正在等候 AI 辨識...' : '手動預估紀錄',
-                        imageSrc: compressed.dataUrl,
-                        imgWidth: compressed.width,
-                        imgHeight: compressed.height,
-                        aiAnalyzed: false,
-                        createdAt: Date.now()
-                    };
-                    records.push(newRecord);
-                    await StorageDB.saveRecord(newRecord);
-                    createdIds.push(newRecord.id);
-                } catch (err) {
-                    showToast(`圖片「${file.name}」處理失敗：${err.message}`, 'error');
-                }
+
+            for (const item of toUpload) {
+                const initialName = userHint || (item.name && !/^image$/i.test(item.name) ? item.name : '餐點照片（待編輯）');
+                const newRecord = {
+                    id: generateId(),
+                    rawDate: dateVal,
+                    mealType: mealTypeVal,
+                    foodName: initialName,
+                    userHint,
+                    portionRatio,
+                    baseCalories: 450,
+                    baseProtein: 25,
+                    baseFat: 12,
+                    baseCarbs: 55,
+                    calories: Math.round(450 * portionRatio),
+                    protein: Math.round(25 * portionRatio * 10) / 10,
+                    fat: Math.round(12 * portionRatio * 10) / 10,
+                    carbs: Math.round(55 * portionRatio * 10) / 10,
+                    remark: shouldAutoAI ? '正在等候 AI 辨識...' : '手動預估紀錄',
+                    imageSrc: item.dataUrl,
+                    imgWidth: item.width,
+                    imgHeight: item.height,
+                    aiAnalyzed: false,
+                    createdAt: Date.now()
+                };
+                records.push(newRecord);
+                try { await StorageDB.saveRecord(newRecord); } catch (e) { console.warn(e); }
+                createdIds.push(newRecord.id);
             }
 
-            document.getElementById('fileInput').value = '';
-            const camInput = document.getElementById('cameraInput');
-            if (camInput) camInput.value = '';
+            stagedPhotos = [];
+            renderStagedPhotos();
             if (hintInput) hintInput.value = '';
             if (portionSelect) portionSelect.value = '1';
 
@@ -2780,6 +2929,10 @@
                     showToast(`已新增 ${createdIds.length} 筆餐點照片紀錄`, 'success');
                 }
             }
+        }
+
+        async function handleFiles(fileList) {
+            await stagePhotoFiles(fileList);
         }
 
         async function addManualRecord() {
@@ -2848,7 +3001,7 @@
             document.getElementById('replacePhotoInput').value = '';
             if (!file || !replacePhotoTargetId) return;
 
-            const rec = records.find(r => r.id === replacePhotoTargetId);
+            const rec = records.find(r => String(r.id) === String(replacePhotoTargetId));
             replacePhotoTargetId = null;
             if (!rec) return;
 
@@ -2867,15 +3020,16 @@
         }
 
         async function removeRecordPhoto(id) {
-            const rec = records.find(r => r.id === id);
+            const rec = records.find(r => String(r.id) === String(id));
             if (!rec) return;
-            if (!confirm('確定要移除這筆餐點的照片嗎？')) return;
+            const ok = await showConfirmDialog('確定要移除這筆餐點的照片嗎？', '移除照片', '確定移除', true);
+            if (!ok) return;
             rec.imageSrc = '';
             rec.imgWidth = 0;
             rec.imgHeight = 0;
-            await StorageDB.saveRecord(rec);
             renderRecords();
             showToast('已移除照片', 'info');
+            try { await StorageDB.saveRecord(rec); } catch (e) { console.warn(e); }
         }
 
         // ============================================================
@@ -3106,7 +3260,7 @@
         }
 
         async function updatePortionRatio(id, newRatio) {
-            const rec = records.find(r => r.id === id);
+            const rec = records.find(r => String(r.id) === String(id));
             if (!rec) return;
             const prevRatio = Number(rec.portionRatio) || 1;
             const ratio = Number(newRatio) || 1;
@@ -3123,14 +3277,14 @@
             rec.fat = Math.round(rec.baseFat * ratio * 10) / 10;
             rec.carbs = Math.round(rec.baseCarbs * ratio * 10) / 10;
 
-            await StorageDB.saveRecord(rec);
             renderRecords();
             renderDashboard();
             showToast(`已調整食用比例為 ${Math.round(ratio * 100)}%（${rec.calories} kcal）`, 'info', 2000);
+            try { await StorageDB.saveRecord(rec); } catch (e) { console.warn(e); }
         }
 
         async function updateField(id, field, val) {
-            const rec = records.find(r => r.id === id);
+            const rec = records.find(r => String(r.id) === String(id));
             if (!rec) return;
             rec[field] = val;
             const ratio = Number(rec.portionRatio) || 1;
@@ -3138,40 +3292,42 @@
             if (field === 'protein') rec.baseProtein = val / ratio;
             if (field === 'fat') rec.baseFat = val / ratio;
             if (field === 'carbs') rec.baseCarbs = val / ratio;
-            await StorageDB.saveRecord(rec);
             renderDashboard();
             if (field === 'rawDate' || field === 'mealType' || field === 'calories' || field === 'protein' || field === 'fat' || field === 'carbs') {
                 renderRecords();
             }
+            try { await StorageDB.saveRecord(rec); } catch (e) { console.warn(e); }
         }
 
         async function deleteRecord(id) {
-            if (!confirm('確定要刪除這筆餐點紀錄嗎？')) return;
-            records = records.filter(r => r.id !== id);
-            await StorageDB.deleteRecord(id);
+            const ok = await showConfirmDialog('確定要刪除這筆餐點紀錄嗎？', '刪除餐點紀錄', '確定刪除', true);
+            if (!ok) return;
+            records = records.filter(r => String(r.id) !== String(id));
             renderRecords();
             renderDashboard();
             showToast('已刪除該筆餐點', 'info');
+            try { await StorageDB.deleteRecord(id); } catch (e) { console.warn(e); }
         }
 
         async function clearAll() {
-            if (!confirm('確定要清空「全部餐點、運動與每日身體狀態」紀錄嗎？此動作無法復原（建議先匯出 JSON 備份）。')) return;
+            const ok = await showConfirmDialog('確定要清空「全部餐點、運動與每日身體狀態」紀錄嗎？此動作無法復原（建議先匯出 JSON 備份）。', '清空全部紀錄', '確定清空', true);
+            if (!ok) return;
             records = [];
             workouts = [];
             dailyStatusMap = {};
-            await StorageDB.clearAll();
             renderDailyStatusBadges();
             renderWorkouts();
             renderRecords();
             renderDashboard();
             showToast('已清空所有紀錄', 'info');
+            try { await StorageDB.clearAll(); } catch (e) { console.warn(e); }
         }
 
         // ============================================================
         // 11. Lightbox
         // ============================================================
         function openLightbox(id) {
-            const rec = records.find(r => r.id === id);
+            const rec = records.find(r => String(r.id) === String(id));
             if (!rec || !rec.imageSrc) return;
             document.getElementById('lightboxImg').src = rec.imageSrc;
             document.getElementById('lightboxCaption').textContent = `${rec.rawDate} ${rec.mealType}｜${rec.foodName}（${rec.calories} kcal）`;
@@ -3236,9 +3392,11 @@
                     const incomingWorkouts = Array.isArray(data.workouts) ? data.workouts : [];
                     const incomingStatus = data.dailyStatusMap && typeof data.dailyStatusMap === 'object' ? data.dailyStatusMap : {};
 
-                    const overwrite = confirm(
-                        `讀取到 ${incomingRecords.length} 筆餐點、${incomingWorkouts.length} 筆運動與 ${Object.keys(incomingStatus).length} 天身體狀態。\n\n` +
-                        `按「確定」將與現有紀錄合併（相同 ID/日期會以備份檔覆蓋）；\n按「取消」則中止匯入。`
+                    const overwrite = await showConfirmDialog(
+                        `讀取到 ${incomingRecords.length} 筆餐點、${incomingWorkouts.length} 筆運動與 ${Object.keys(incomingStatus).length} 天身體狀態。將與現有紀錄合併（相同 ID／日期會以備份檔覆蓋），是否繼續？`,
+                        '確認匯入 JSON 備份',
+                        '確認匯入',
+                        false
                     );
                     if (!overwrite) return;
 
@@ -4165,13 +4323,19 @@
                 }
                 if (imgFiles.length > 0) {
                     e.preventDefault();
-                    handleFiles(imgFiles);
+                    const qaModal = document.getElementById('quickAddModal');
+                    if (qaModal && qaModal.classList.contains('hidden')) {
+                        openQuickAddModal('meal', true);
+                        switchAddMode('photo');
+                    }
+                    stagePhotoFiles(imgFiles);
                 }
             });
 
             // Close modals & calendar on Escape key
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    resolveConfirmDialog(false);
                     closeQuickAddModal();
                     closeAiSettingsModal();
                     closeGoalSettingsModal();
