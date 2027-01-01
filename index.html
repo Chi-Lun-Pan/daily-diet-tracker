@@ -753,14 +753,27 @@
                 <button onclick="closeAiSettingsModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
             </div>
             <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-                <!-- Cloud Backend Mode Status Panel (shown automatically when deployed on Vercel) -->
+                <!-- AI Source Mode Switcher (shown automatically on Vercel backend mode) -->
+                <div id="aiSourceModeSwitcher" class="hidden space-y-1.5">
+                    <label class="block text-xs font-semibold text-slate-600">AI 連線來源模式</label>
+                    <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                        <button type="button" id="aiModeServerBtn" onclick="setModalAiSourceMode('server')" class="py-2 px-2.5 rounded-lg bg-white text-emerald-700 shadow-sm transition">
+                            🛡️ 雲端共用 AI（預設）
+                        </button>
+                        <button type="button" id="aiModePersonalBtn" onclick="setModalAiSourceMode('personal')" class="py-2 px-2.5 rounded-lg text-slate-600 hover:text-slate-800 transition">
+                            🔑 使用我自己的 Key
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cloud Backend Mode Status Panel (shown when Vercel backend mode + server mode selected) -->
                 <div id="backendAiStatusPanel" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">🛡️ 雲端安全後端模式已啟用</span>
+                        <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">🛡️ 雲端安全後端模式（免填 Key）</span>
                         <span id="backendServerKeyBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">檢查中...</span>
                     </div>
                     <p class="text-xs text-emerald-900/80 leading-relaxed">
-                        Gemini API Key 安全存放於 <strong>Vercel 伺服器環境變數</strong>，全程不經由瀏覽器傳輸，只有白名單內的 Google 帳號登入後才能呼叫 AI。
+                        使用存放於 <strong>Vercel 伺服器</strong>的共用 Gemini API Key，全程不經由瀏覽器傳輸；若想使用個人 API 額度，可點擊上方切換為「🔑 使用我自己的 Key」。
                     </p>
                     <div id="backendAuthStatusRow" class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-emerald-200/70 text-xs"></div>
                 </div>
@@ -1105,6 +1118,7 @@
         let settings = {
             apiKey: '',
             apiKeySessionOnly: false,
+            aiSourceMode: 'server',
             model: 'auto',
             resolvedAutoModel: '',
             resolvedAutoKeyTail: '',
@@ -1138,6 +1152,7 @@
             checked: false
         };
         let gisInitializedClientId = '';
+        let modalAiSourceMode = 'server';
 
         function showConfirmDialog(message, title = '確認刪除', okLabel = '確定刪除', isDanger = true) {
             return new Promise((resolve) => {
@@ -1743,25 +1758,41 @@
         // ============================================================
         // 5b. Vercel Backend & Google Sign-In Authentication
         // ============================================================
+        function useServerAiBackend() {
+            return Boolean(backendConfig.backendMode && settings.aiSourceMode !== 'personal');
+        }
+
+        function isModalUsingServerAi() {
+            return Boolean(backendConfig.backendMode && modalAiSourceMode !== 'personal');
+        }
+
+        function setModalAiSourceMode(mode) {
+            modalAiSourceMode = mode === 'personal' ? 'personal' : 'server';
+            const resultEl = document.getElementById('testConnResult');
+            if (resultEl) resultEl.textContent = '';
+            updateBackendAiModalPanel();
+            updateAutoModelHintText();
+        }
+
         function isAiReady() {
-            if (backendConfig.backendMode) {
+            if (useServerAiBackend()) {
                 return Boolean(backendConfig.user && backendConfig.hasServerKey);
             }
             return Boolean(settings.apiKey && settings.apiKey.trim().length > 10);
         }
 
         function ensureAiAccess(silent = false) {
-            if (backendConfig.backendMode) {
+            if (useServerAiBackend()) {
                 if (!backendConfig.user) {
                     if (!silent) {
-                        showToast('請先使用 Google 帳號登入，才能使用雲端安全 AI 辨識', 'warning');
+                        showToast('請先使用 Google 帳號登入（或在「✨ AI 設定」切換為自備 API Key）', 'warning');
                         openGoogleLoginModal();
                     }
                     return false;
                 }
                 if (!backendConfig.hasServerKey) {
                     if (!silent) {
-                        showToast('Vercel 伺服器尚未設定 GEMINI_API_KEY 環境變數', 'warning', 4500);
+                        showToast('Vercel 伺服器尚未設定 GEMINI_API_KEY（您也可在「✨ AI 設定」改用自己的 Key）', 'warning', 4500);
                         openAiSettingsModal();
                     }
                     return false;
@@ -1982,6 +2013,9 @@
         }
 
         function updateBackendAiModalPanel() {
+            const switcher = document.getElementById('aiSourceModeSwitcher');
+            const serverBtn = document.getElementById('aiModeServerBtn');
+            const personalBtn = document.getElementById('aiModePersonalBtn');
             const panel = document.getElementById('backendAiStatusPanel');
             const localFields = document.getElementById('localApiKeyFields');
             const localSess = document.getElementById('localSessionOnlyWrap');
@@ -1993,17 +2027,26 @@
             const testBtn = document.getElementById('testConnBtn');
 
             if (!panel) return;
-            const isBackend = backendConfig.backendMode;
+            const hasBackend = backendConfig.backendMode;
+            const usingServer = isModalUsingServerAi();
 
-            panel.classList.toggle('hidden', !isBackend);
-            if (localFields) localFields.classList.toggle('hidden', isBackend);
-            if (localSess) localSess.classList.toggle('hidden', isBackend);
-            if (clearBtn) clearBtn.classList.toggle('hidden', isBackend);
-            if (localTip) localTip.classList.toggle('hidden', isBackend);
-            if (fetchBtn) fetchBtn.textContent = isBackend ? '🔄 讀取伺服器可用模型' : '🔄 讀取此 Key 可用模型';
-            if (testBtn) testBtn.textContent = isBackend ? '🔌 測試後端 AI 連線' : '🔌 測試 API 連線';
+            if (switcher) switcher.classList.toggle('hidden', !hasBackend);
+            if (hasBackend && serverBtn && personalBtn) {
+                const activeCls = 'py-2 px-2.5 rounded-lg bg-white text-emerald-700 shadow-sm transition';
+                const idleCls = 'py-2 px-2.5 rounded-lg text-slate-600 hover:text-slate-800 transition';
+                serverBtn.className = usingServer ? activeCls : idleCls;
+                personalBtn.className = usingServer ? idleCls : activeCls;
+            }
 
-            if (!isBackend) return;
+            panel.classList.toggle('hidden', !usingServer);
+            if (localFields) localFields.classList.toggle('hidden', usingServer);
+            if (localSess) localSess.classList.toggle('hidden', usingServer);
+            if (clearBtn) clearBtn.classList.toggle('hidden', usingServer);
+            if (localTip) localTip.classList.toggle('hidden', usingServer);
+            if (fetchBtn) fetchBtn.textContent = usingServer ? '🔄 讀取伺服器可用模型' : '🔄 讀取此 Key 可用模型';
+            if (testBtn) testBtn.textContent = usingServer ? '🔌 測試後端 AI 連線' : '🔌 測試 API 連線';
+
+            if (!usingServer) return;
 
             if (keyBadge) {
                 if (backendConfig.hasServerKey) {
@@ -2036,17 +2079,18 @@
             const hint = document.getElementById('aiKeyHint');
 
             const ready = isAiReady();
+            const usingServer = useServerAiBackend();
             dot.className = `w-2.5 h-2.5 rounded-full inline-block ${ready ? 'bg-lime-300' : 'bg-amber-300'}`;
-            if (backendConfig.backendMode) {
+            if (usingServer) {
                 if (ready) {
-                    dot.title = `雲端安全 AI 已就緒（${backendConfig.user.email}）`;
+                    dot.title = `雲端共用安全 AI 已就緒（${backendConfig.user.email}）`;
                 } else if (!backendConfig.user) {
-                    dot.title = '請先使用 Google 登入';
+                    dot.title = '請先使用 Google 登入，或在 AI 設定改用自己的 Key';
                 } else {
                     dot.title = 'Vercel 伺服器尚未設定 GEMINI_API_KEY';
                 }
             } else {
-                dot.title = ready ? 'Gemini API Key 已設定' : '尚未設定 Gemini API Key';
+                dot.title = ready ? '個人 Gemini API Key 已設定' : '尚未設定個人 Gemini API Key';
             }
 
             toggle.checked = Boolean(settings.autoAnalyze);
@@ -2055,14 +2099,14 @@
                     hint.classList.add('hidden');
                 } else {
                     hint.classList.remove('hidden');
-                    if (backendConfig.backendMode) {
+                    if (usingServer) {
                         if (!backendConfig.user) {
-                            hint.innerHTML = '尚未登入 Google，<button type="button" onclick="openGoogleLoginModal()" class="underline font-semibold hover:text-amber-700">點此登入</button>';
+                            hint.innerHTML = '尚未登入 Google，<button type="button" onclick="openGoogleLoginModal()" class="underline font-semibold hover:text-amber-700">點此登入</button> 或 <button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">改用個人 Key</button>';
                         } else {
-                            hint.innerHTML = '伺服器未設定 Key，<button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">查看狀態</button>';
+                            hint.innerHTML = '伺服器未設定 Key，<button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">查看或改用個人 Key</button>';
                         }
                     } else {
-                        hint.innerHTML = '尚未設定 Key，<button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">點此設定</button>';
+                        hint.innerHTML = '尚未設定個人 Key，<button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">點此設定</button>';
                     }
                 }
             }
@@ -2087,7 +2131,7 @@
             if (!hint) return;
             if (sel === 'auto') {
                 hint.classList.remove('hidden');
-                if (backendConfig.backendMode) {
+                if (isModalUsingServerAi()) {
                     if (settings.resolvedAutoModel) {
                         hint.textContent = `🤖 自動模式：後端最近使用 ${settings.resolvedAutoModel}（遇額度限制將自動切換備援）。`;
                     } else {
@@ -2120,6 +2164,7 @@
         }
 
         function openAiSettingsModal() {
+            modalAiSourceMode = settings.aiSourceMode === 'personal' ? 'personal' : 'server';
             document.getElementById('settingApiKey').value = settings.apiKey || '';
             document.getElementById('settingApiKey').type = 'password';
 
@@ -2177,7 +2222,11 @@
                 showToast('請選擇或輸入有效的模型 ID', 'warning');
                 return;
             }
-            if (!backendConfig.backendMode) {
+            if (backendConfig.backendMode) {
+                settings.aiSourceMode = modalAiSourceMode === 'personal' ? 'personal' : 'server';
+            }
+            const usingServer = useServerAiBackend();
+            if (!usingServer) {
                 const nextKey = document.getElementById('settingApiKey').value.trim();
                 if (nextKey !== settings.apiKey) {
                     settings.resolvedAutoModel = '';
@@ -2196,9 +2245,11 @@
             const label = settings.model === 'auto'
                 ? (settings.resolvedAutoModel ? `自動模式（${settings.resolvedAutoModel}）` : '自動挑選最佳模型')
                 : settings.model;
-            const modeNote = backendConfig.backendMode
-                ? ' · Vercel 安全後端'
-                : (settings.apiKeySessionOnly ? ' · 僅本次分頁有效' : '');
+            const modeNote = usingServer
+                ? ' · 雲端共用安全 AI'
+                : (backendConfig.backendMode
+                    ? (settings.apiKeySessionOnly ? ' · 個人 Key（僅本次分頁）' : ' · 個人 Key 模式')
+                    : (settings.apiKeySessionOnly ? ' · 僅本次分頁有效' : ''));
             showToast(`AI 設定已儲存！（${label}${modeNote}）`, 'success');
         }
 
@@ -2437,7 +2488,7 @@
             const btn = document.getElementById('fetchModelsBtn');
             const group = document.getElementById('fetchedModelsGroup');
 
-            if (backendConfig.backendMode) {
+            if (isModalUsingServerAi()) {
                 if (!backendConfig.user) {
                     resultEl.className = 'text-xs text-red-600 font-medium';
                     resultEl.textContent = '請先使用 Google 帳號登入再讀取可用模型';
@@ -2536,7 +2587,7 @@
                 return;
             }
 
-            if (backendConfig.backendMode) {
+            if (isModalUsingServerAi()) {
                 if (!backendConfig.user) {
                     resultEl.className = 'text-xs text-red-600 font-medium';
                     resultEl.textContent = '請先登入 Google 帳號';
@@ -2616,7 +2667,7 @@
         }
 
         async function callGeminiFoodAnalysis(imageDataUrl, userHint = '') {
-            if (backendConfig.backendMode) {
+            if (useServerAiBackend()) {
                 if (!backendConfig.user) {
                     throw new Error('AUTH_REQUIRED');
                 }
@@ -2799,7 +2850,7 @@
         async function callGeminiWorkoutAnalysis({ exerciseType, durationMin, steps, distanceKm, intensity, remark }) {
             const weight = Number(settings.userWeightKg) || 65;
 
-            if (backendConfig.backendMode) {
+            if (useServerAiBackend()) {
                 if (!backendConfig.user) {
                     throw new Error('AUTH_REQUIRED');
                 }
