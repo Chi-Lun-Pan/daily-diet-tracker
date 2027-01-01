@@ -18,7 +18,7 @@
         body {
             font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
             -webkit-tap-highlight-color: transparent;
-            padding-bottom: max(5rem, env(safe-area-inset-bottom));
+            padding-bottom: max(6.5rem, calc(env(safe-area-inset-bottom) + 5.5rem));
         }
         button, input, select, textarea {
             touch-action: manipulation;
@@ -302,279 +302,44 @@
             </div>
         </section>
 
-        <!-- Section 1: Daily Status (Water & Poop by Date) -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 mb-6 border-l-4 border-l-emerald-500">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <h2 class="text-lg font-bold text-slate-800">1. 每日身體狀態紀錄</h2>
-                <span class="text-xs text-slate-400">設定該日總喝水量與排便次數，自動套用到當日所有餐別與 Excel 報表</span>
-            </div>
-
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 items-end bg-slate-50 p-4 rounded-xl border border-slate-200/70 mt-3">
-                <div class="col-span-2 sm:col-span-1">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">日期選擇</label>
-                    <input type="date" id="statusDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="loadStatusInputsForDate(this.value)" class="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">當日喝水量 (ml)</label>
-                    <input type="number" inputmode="numeric" id="statusWater" value="2500" min="0" step="100" class="w-full sm:w-36 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">當日排便次數</label>
-                    <input type="number" inputmode="numeric" id="statusPoop" value="1" min="0" max="20" class="w-full sm:w-28 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-                <button onclick="saveDailyStatus()" class="col-span-2 sm:col-span-1 bg-slate-800 hover:bg-slate-900 text-white font-medium px-4 py-2.5 sm:py-2 rounded-lg text-sm transition shadow-sm">
-                    儲存此日狀態
-                </button>
-            </div>
-
-            <div id="dailyStatusList" class="mt-4 flex flex-wrap gap-2">
-                <!-- Status badges rendered dynamically -->
-            </div>
-        </section>
-
-        <!-- Section 2: Meal Upload & Manual Entry -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 mb-6">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <h2 class="text-lg font-bold text-slate-800">2. 新增餐點紀錄</h2>
-                <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-medium">
-                    <button id="tabPhotoBtn" onclick="switchAddMode('photo')" class="px-3.5 py-1.5 rounded-lg bg-white text-emerald-700 shadow-sm transition">📷 上傳餐點照片</button>
-                    <button id="tabManualBtn" onclick="switchAddMode('manual')" class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-800 transition">✏️ 純文字手動新增</button>
-                </div>
-            </div>
-
-            <!-- Common Date & Meal Type -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">記錄日期</label>
-                    <input type="date" id="recordDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="syncDateFromRecord(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">餐別</label>
-                    <select id="mealTypeSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <option value="早餐">🌅 早餐</option>
-                        <option value="午餐" selected>☀️ 午餐</option>
-                        <option value="晚餐">🌙 晚餐</option>
-                        <option value="點心／其他">🍪 點心／其他</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Mode A: Photo Upload -->
-            <div id="photoUploadPanel">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
-                        <input type="checkbox" id="autoAnalyzeToggle" onchange="saveSettingsFromToggle()" class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500">
-                        <span>上傳照片後自動使用 <strong>Gemini AI</strong> 辨識餐點與熱量</span>
-                    </label>
-                    <span id="aiKeyHint" class="text-xs text-amber-600 hidden">
-                        尚未設定 API Key，<button onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">點此設定</button>
+        <!-- Section 1 (Main View): Workout Records List -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6 border-l-4 border-l-orange-500">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-base sm:text-lg font-bold text-slate-800">🏃 運動紀錄清單</h2>
+                    <span class="text-xs font-semibold bg-orange-50 text-orange-700 px-2.5 py-0.5 rounded-full">
+                        共 <span id="workoutTotalCount">0</span> 筆
                     </span>
                 </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-                    <div class="sm:col-span-2">
-                        <label for="photoDescriptionInput" class="block text-xs font-medium text-slate-600 mb-1">
-                            📝 補充描述餐點品項／份量（選填，可提升 AI 判別準確度）
-                        </label>
-                        <input type="text" id="photoDescriptionInput" placeholder="例如：舒肥雞胸肉約 150g、無糖豆漿 300ml、少油沒淋醬..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <div class="flex items-center gap-2">
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                        <button type="button" id="workoutFilterDayBtn" onclick="setWorkoutViewMode('selectedDate')" class="px-2.5 py-1 rounded-md bg-white text-orange-700 font-semibold shadow-sm transition">總覽當日</button>
+                        <button type="button" id="workoutFilterAllBtn" onclick="setWorkoutViewMode('all')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-800 transition">全部日期</button>
                     </div>
-                    <div>
-                        <label for="photoPortionSelect" class="block text-xs font-medium text-slate-600 mb-1">
-                            🍽️ 實際吃了多少
-                        </label>
-                        <select id="photoPortionSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                            <option value="1" selected>100%（全部吃完）</option>
-                            <option value="0.75">75%（約吃 3/4）</option>
-                            <option value="0.5">50%（約吃一半）</option>
-                            <option value="0.25">25%（約吃 1/4）</option>
-                            <option value="0.1">10%（嚐幾口）</option>
-                            <option value="1.25">125%（加量 1.25 份）</option>
-                            <option value="1.5">150%（吃 1.5 份）</option>
-                            <option value="2">200%（吃 2 份）</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Mobile Direct Camera & Album Buttons -->
-                <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFiles(this.files)">
-                <input type="file" id="fileInput" multiple accept="image/*" class="hidden" onchange="handleFiles(this.files)">
-
-                <div class="grid grid-cols-2 gap-2.5 mb-3 sm:hidden">
-                    <button type="button" onclick="document.getElementById('cameraInput').click()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
-                        <span>📸</span> 立即拍照
+                    <button type="button" onclick="openQuickAddModal('workout')" class="text-xs bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-semibold px-2.5 py-1 rounded-lg transition">
+                        ＋ 新增
                     </button>
-                    <button type="button" onclick="document.getElementById('fileInput').click()" class="bg-white hover:bg-emerald-50 active:scale-[0.98] text-emerald-700 border border-emerald-300 font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
-                        <span>🖼️</span> 從相簿選擇
-                    </button>
-                </div>
-
-                <div id="dropZone"
-                    class="hidden sm:block border-2 border-dashed border-slate-300 rounded-xl p-8 text-center hover:border-emerald-500 transition-all cursor-pointer bg-slate-50/70"
-                    onclick="document.getElementById('fileInput').click()">
-                    <div class="flex flex-col items-center justify-center pointer-events-none">
-                        <svg class="w-11 h-11 text-emerald-600 mb-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                        </svg>
-                        <p class="text-base font-semibold text-slate-700">點擊上傳、拖曳圖片到此，或直接 <kbd class="px-1.5 py-0.5 text-xs bg-white border border-slate-300 rounded shadow-sm">Ctrl+V</kbd> 貼上截圖</p>
-                        <p class="text-xs text-slate-500 mt-1.5">支援多張上傳，自動壓縮最佳化以節省空間並完美嵌入原生 Excel</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Mode B: Manual Text Entry (No Photo Required) -->
-            <div id="manualEntryPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">食物名稱與內容 *</label>
-                            <input type="text" id="manualFoodName" placeholder="例如：舒肥雞胸肉 + 地瓜 + 無糖豆漿" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">🍽️ 實際吃了多少</label>
-                            <select id="manualPortionSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                                <option value="1" selected>100%（全部吃完）</option>
-                                <option value="0.75">75%（約吃 3/4）</option>
-                                <option value="0.5">50%（約吃一半）</option>
-                                <option value="0.25">25%（約吃 1/4）</option>
-                                <option value="0.1">10%（嚐幾口）</option>
-                                <option value="1.25">125%（加量 1.25 份）</option>
-                                <option value="1.5">150%（吃 1.5 份）</option>
-                                <option value="2">200%（吃 2 份）</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:col-span-2">
-                        <div>
-                            <label class="block text-xs text-slate-600 mb-1">一份熱量 (kcal)</label>
-                            <input type="number" id="manualCalories" value="400" min="0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-slate-600 mb-1">一份蛋白質 (g)</label>
-                            <input type="number" id="manualProtein" value="25" min="0" step="0.1" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-slate-600 mb-1">一份脂肪 (g)</label>
-                            <input type="number" id="manualFat" value="10" min="0" step="0.1" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-slate-600 mb-1">一份碳水 (g)</label>
-                            <input type="number" id="manualCarbs" value="50" min="0" step="0.1" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
-                        </div>
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">備註</label>
-                        <input type="text" id="manualRemark" placeholder="例如：外食少油、自己煮、飽足感不錯..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                    </div>
-                </div>
-                <div class="flex justify-end">
-                    <button onclick="addManualRecord()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2 rounded-lg text-sm transition shadow-sm">
-                        ＋ 新增這筆餐點
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- Section 3: Workout & Exercise Log with AI Burn Analysis -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 mb-6 border-l-4 border-l-orange-500">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800">3. 運動紀錄與 AI 消耗熱量分析</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">手動輸入過的運動會自動記憶到下拉選單，支援記錄時長、步數並用 Gemini AI 估算消耗熱量</p>
-                </div>
-                <span class="text-xs font-semibold bg-orange-50 text-orange-700 px-2.5 py-1 rounded-full">
-                    共 <span id="workoutTotalCount">0</span> 筆運動
-                </span>
-            </div>
-
-            <!-- Add Workout Form -->
-            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-3 mb-5">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">運動日期</label>
-                        <input type="date" id="workoutDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="syncDateFromWorkout(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-orange-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="block text-xs font-medium text-slate-600">從過往紀錄快速選擇</label>
-                            <button type="button" id="clearExerciseHistoryBtn" onclick="clearExerciseHistory()" class="hidden text-[11px] text-slate-400 hover:text-red-500 underline">清除記憶</button>
-                        </div>
-                        <select id="workoutHistorySelect" onchange="onSelectExerciseHistory(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
-                            <option value="">-- 選擇過往或常見運動 --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">運動項目（可手動輸入新項目）*</label>
-                        <input type="text" id="workoutTypeInput" placeholder="例如：超慢跑、重訓、快走、羽球..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                    <div>
-                        <label class="block text-xs text-slate-600 mb-1">時長 (分鐘)</label>
-                        <input type="number" inputmode="numeric" id="workoutDuration" value="30" min="0" step="5" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-600 mb-1">步數 (步)</label>
-                        <input type="number" inputmode="numeric" id="workoutSteps" value="0" min="0" step="100" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-600 mb-1">距離 (km，選填)</label>
-                        <input type="number" inputmode="decimal" id="workoutDistance" value="" placeholder="例如 3.5" min="0" step="0.1" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-600 mb-1">運動強度</label>
-                        <select id="workoutIntensity" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
-                            <option value="輕鬆">輕鬆</option>
-                            <option value="中等" selected>中等</option>
-                            <option value="高強度">高強度</option>
-                        </select>
-                    </div>
-                    <div class="col-span-2 sm:col-span-1">
-                        <label class="block text-xs text-orange-700 font-medium mb-1">消耗熱量 (kcal)</label>
-                        <input type="number" inputmode="numeric" id="workoutCalories" value="180" min="0" step="10" class="w-full px-2.5 py-2 border border-orange-300 rounded-lg text-sm font-semibold text-orange-700 bg-white">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs text-slate-600 mb-1">備註（選填）</label>
-                        <input type="text" id="workoutRemark" placeholder="例如：配速 6:30、深蹲 4 組、心跳約 135..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
-                    </div>
-                    <div class="flex flex-wrap sm:flex-nowrap gap-2 justify-end">
-                        <button type="button" id="aiEstimateWorkoutBtn" onclick="estimateNewWorkoutWithAI()" class="flex-1 sm:flex-none bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold px-3.5 py-2 rounded-lg text-xs sm:text-sm transition whitespace-nowrap">
-                            ✨ AI 估算熱量
-                        </button>
-                        <button type="button" onclick="addWorkoutRecord()" class="flex-1 sm:flex-none bg-orange-600 hover:bg-orange-700 text-white font-semibold px-4 py-2 rounded-lg text-xs sm:text-sm transition shadow-sm whitespace-nowrap">
-                            ＋ 新增運動
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Workout List Header & View Filter -->
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <span class="text-xs font-semibold text-slate-600">運動紀錄清單</span>
-                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
-                    <button type="button" id="workoutFilterDayBtn" onclick="setWorkoutViewMode('selectedDate')" class="px-2.5 py-1 rounded-md bg-white text-orange-700 font-semibold shadow-sm transition">僅看總覽當日</button>
-                    <button type="button" id="workoutFilterAllBtn" onclick="setWorkoutViewMode('all')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-800 transition">顯示全部日期</button>
                 </div>
             </div>
 
             <div id="workoutsContainer" class="space-y-2.5">
-                <p class="text-center text-slate-400 text-sm py-6">此日尚無運動紀錄，請於上方輸入並新增。</p>
+                <p class="text-center text-slate-400 text-sm py-5">此日尚無運動紀錄，可點擊下方「＋ 新增當日紀錄」加入。</p>
             </div>
         </section>
 
-        <!-- Section 4: Records List with Filter, Sort, Grouping & Inline Edit -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 mb-6">
+        <!-- Section 2 (Main View): Diet Records List with Filter, Sort, Grouping & Inline Edit -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div class="flex items-center gap-2.5">
-                    <h2 class="text-lg font-bold text-slate-800">4. 飲食紀錄清單與微調</h2>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-800">🍽️ 飲食紀錄清單與微調</h2>
                     <span class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
                         顯示 <span id="visibleCount">0</span> / <span id="recordCount">0</span> 筆
                     </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="openQuickAddModal('meal')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold px-2.5 py-1.5 rounded-lg transition">
+                        ＋ 新增餐點
+                    </button>
                     <button id="batchAnalyzeBtn" onclick="batchAnalyzePending()" class="hidden text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold px-3 py-1.5 rounded-lg transition">
                         ✨ 批次 AI 辨識未分析照片 (<span id="pendingAnalyzeCount">0</span>)
                     </button>
@@ -624,7 +389,7 @@
 
             <!-- Grouped Records Container -->
             <div id="recordsContainer" class="space-y-6">
-                <p id="emptyState" class="text-center text-slate-400 py-10">尚無餐點記錄，請於上方上傳照片或手動新增。</p>
+                <p id="emptyState" class="text-center text-slate-400 py-10">尚無餐點記錄，請點擊下方「＋ 新增當日紀錄」按鈕開始記錄。</p>
             </div>
         </section>
 
@@ -643,6 +408,273 @@
 
     <!-- Hidden file input for replacing/adding photo on an existing record -->
     <input type="file" id="replacePhotoInput" accept="image/*" class="hidden" onchange="handleReplacePhoto(this.files[0])">
+
+    <!-- Floating Bottom-Center Quick-Add Button -->
+    <div id="floatingAddDock" class="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none" style="bottom: max(1.25rem, env(safe-area-inset-bottom));">
+        <button type="button" onclick="openQuickAddModal('meal', true)" class="pointer-events-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white font-bold px-6 py-3.5 rounded-full shadow-xl ring-4 ring-white/80 transition flex items-center gap-2 text-sm sm:text-base whitespace-nowrap">
+            <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-lg leading-none">＋</span>
+            <span>新增當日紀錄</span>
+        </button>
+    </div>
+
+    <!-- Modal 0: Quick-Add Drawer / Modal (Meal, Workout, Daily Status) -->
+    <div id="quickAddModal" onclick="if(event.target===this) closeQuickAddModal()" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 max-h-[92dvh] flex flex-col">
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-5 py-4 flex items-center justify-between flex-shrink-0">
+                <div>
+                    <h3 class="font-bold text-base flex items-center gap-2">＋ 新增本日當下紀錄</h3>
+                    <div class="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-emerald-100">
+                        <span id="quickAddDateHint">預設帶入今天與當下餐別</span>
+                        <button type="button" id="quickAddUseDashDateBtn" onclick="applyDashboardDateToQuickAdd()" class="hidden underline font-semibold text-white hover:text-emerald-100">改記在檢視日期</button>
+                    </div>
+                </div>
+                <button type="button" onclick="closeQuickAddModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white text-xl leading-none flex items-center justify-center transition">&times;</button>
+            </div>
+
+            <!-- 3 Main Tabs: Meal / Workout / Status -->
+            <div class="px-5 pt-3.5 pb-2 bg-slate-50 border-b border-slate-200 flex-shrink-0">
+                <div class="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1 rounded-xl text-xs sm:text-sm font-semibold">
+                    <button type="button" id="qaTabMeal" onclick="switchQuickAddTab('meal')" class="py-2 rounded-lg bg-white text-emerald-700 shadow-sm transition">🍽️ 餐點飲食</button>
+                    <button type="button" id="qaTabWorkout" onclick="switchQuickAddTab('workout')" class="py-2 rounded-lg text-slate-600 hover:text-slate-800 transition">🏃 運動消耗</button>
+                    <button type="button" id="qaTabStatus" onclick="switchQuickAddTab('status')" class="py-2 rounded-lg text-slate-600 hover:text-slate-800 transition">💧 喝水排便</button>
+                </div>
+            </div>
+
+            <!-- Scrollable Modal Body -->
+            <div class="p-5 overflow-y-auto space-y-4 flex-grow">
+
+                <!-- TAB 1: MEAL -->
+                <div id="qaPanelMeal" class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-medium">
+                            <button type="button" id="tabPhotoBtn" onclick="switchAddMode('photo')" class="px-3.5 py-1.5 rounded-lg bg-white text-emerald-700 shadow-sm transition">📷 拍照／上傳照片</button>
+                            <button type="button" id="tabManualBtn" onclick="switchAddMode('manual')" class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-800 transition">✏️ 純文字手動新增</button>
+                        </div>
+                    </div>
+
+                    <!-- Common Date & Meal Type -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">記錄日期</label>
+                            <input type="date" id="recordDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="syncDateFromRecord(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">餐別</label>
+                            <select id="mealTypeSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <option value="早餐">🌅 早餐</option>
+                                <option value="午餐" selected>☀️ 午餐</option>
+                                <option value="晚餐">🌙 晚餐</option>
+                                <option value="點心／其他">🍪 點心／其他</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Mode A: Photo Upload -->
+                    <div id="photoUploadPanel" class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
+                                <input type="checkbox" id="autoAnalyzeToggle" onchange="saveSettingsFromToggle()" class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500">
+                                <span>上傳照片後自動用 <strong>Gemini AI</strong> 辨識熱量</span>
+                            </label>
+                            <span id="aiKeyHint" class="text-xs text-amber-600 hidden">
+                                尚未設定 Key，<button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">點此設定</button>
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label for="photoDescriptionInput" class="block text-xs font-medium text-slate-600 mb-1">
+                                    📝 補充描述餐點品項／份量（選填，提升 AI 準確度）
+                                </label>
+                                <input type="text" id="photoDescriptionInput" placeholder="例如：舒肥雞胸肉約 150g、無糖豆漿 300ml、少油沒淋醬..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label for="photoPortionSelect" class="block text-xs font-medium text-slate-600 mb-1">
+                                    🍽️ 實際吃了多少
+                                </label>
+                                <select id="photoPortionSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                    <option value="1" selected>100%（全部吃完）</option>
+                                    <option value="0.75">75%（約吃 3/4）</option>
+                                    <option value="0.5">50%（約吃一半）</option>
+                                    <option value="0.25">25%（約吃 1/4）</option>
+                                    <option value="0.1">10%（嚐幾口）</option>
+                                    <option value="1.25">125%（加量 1.25 份）</option>
+                                    <option value="1.5">150%（吃 1.5 份）</option>
+                                    <option value="2">200%（吃 2 份）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Mobile Direct Camera & Album Buttons -->
+                        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFiles(this.files)">
+                        <input type="file" id="fileInput" multiple accept="image/*" class="hidden" onchange="handleFiles(this.files)">
+
+                        <div class="grid grid-cols-2 gap-2.5 sm:hidden">
+                            <button type="button" onclick="document.getElementById('cameraInput').click()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                                <span>📸</span> 立即拍照
+                            </button>
+                            <button type="button" onclick="document.getElementById('fileInput').click()" class="bg-white hover:bg-emerald-50 active:scale-[0.98] text-emerald-700 border border-emerald-300 font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                                <span>🖼️</span> 從相簿選擇
+                            </button>
+                        </div>
+
+                        <div id="dropZone"
+                            class="hidden sm:block border-2 border-dashed border-slate-300 rounded-xl p-7 text-center hover:border-emerald-500 transition-all cursor-pointer bg-slate-50/70"
+                            onclick="document.getElementById('fileInput').click()">
+                            <div class="flex flex-col items-center justify-center pointer-events-none">
+                                <svg class="w-10 h-10 text-emerald-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                                <p class="text-sm font-semibold text-slate-700">點擊上傳、拖曳圖片到此，或直接 <kbd class="px-1.5 py-0.5 text-xs bg-white border border-slate-300 rounded shadow-sm">Ctrl+V</kbd> 貼上截圖</p>
+                                <p class="text-xs text-slate-500 mt-1">支援多張上傳，自動壓縮最佳化並嵌入原生 Excel</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mode B: Manual Text Entry (No Photo Required) -->
+                    <div id="manualEntryPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-medium text-slate-600 mb-1">食物名稱與內容 *</label>
+                                <input type="text" id="manualFoodName" placeholder="例如：舒肥雞胸肉 + 地瓜 + 無糖豆漿" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">🍽️ 實際吃了多少</label>
+                                <select id="manualPortionSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                    <option value="1" selected>100%（全部吃完）</option>
+                                    <option value="0.75">75%（約吃 3/4）</option>
+                                    <option value="0.5">50%（約吃一半）</option>
+                                    <option value="0.25">25%（約吃 1/4）</option>
+                                    <option value="0.1">10%（嚐幾口）</option>
+                                    <option value="1.25">125%（加量 1.25 份）</option>
+                                    <option value="1.5">150%（吃 1.5 份）</option>
+                                    <option value="2">200%（吃 2 份）</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div>
+                                <label class="block text-xs text-slate-600 mb-1">一份熱量 (kcal)</label>
+                                <input type="number" inputmode="numeric" id="manualCalories" value="400" min="0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-600 mb-1">一份蛋白質 (g)</label>
+                                <input type="number" inputmode="decimal" id="manualProtein" value="25" min="0" step="0.1" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-600 mb-1">一份脂肪 (g)</label>
+                                <input type="number" inputmode="decimal" id="manualFat" value="10" min="0" step="0.1" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-600 mb-1">一份碳水 (g)</label>
+                                <input type="number" inputmode="decimal" id="manualCarbs" value="50" min="0" step="0.1" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">備註</label>
+                            <input type="text" id="manualRemark" placeholder="例如：外食少油、自己煮、飽足感不錯..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="button" onclick="addManualRecord()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition shadow-sm">
+                                ＋ 新增這筆餐點
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: WORKOUT -->
+                <div id="qaPanelWorkout" class="hidden space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">運動日期</label>
+                            <input type="date" id="workoutDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="syncDateFromWorkout(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-medium text-slate-600">從過往紀錄快速選擇</label>
+                                <button type="button" id="clearExerciseHistoryBtn" onclick="clearExerciseHistory()" class="hidden text-[11px] text-slate-400 hover:text-red-500 underline">清除記憶</button>
+                            </div>
+                            <select id="workoutHistorySelect" onchange="onSelectExerciseHistory(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                                <option value="">-- 選擇過往或常見運動 --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">運動項目（可手動輸入）*</label>
+                            <input type="text" id="workoutTypeInput" placeholder="例如：超慢跑、重訓、快走、羽球..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-slate-600 mb-1">時長 (分鐘)</label>
+                            <input type="number" inputmode="numeric" id="workoutDuration" value="30" min="0" step="5" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600 mb-1">步數 (步)</label>
+                            <input type="number" inputmode="numeric" id="workoutSteps" value="0" min="0" step="100" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600 mb-1">距離 (km)</label>
+                            <input type="number" inputmode="decimal" id="workoutDistance" value="" placeholder="選填" min="0" step="0.1" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600 mb-1">運動強度</label>
+                            <select id="workoutIntensity" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="輕鬆">輕鬆</option>
+                                <option value="中等" selected>中等</option>
+                                <option value="高強度">高強度</option>
+                            </select>
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs text-orange-700 font-medium mb-1">消耗 (kcal)</label>
+                            <input type="number" inputmode="numeric" id="workoutCalories" value="180" min="0" step="10" class="w-full px-2.5 py-2 border border-orange-300 rounded-lg text-sm font-semibold text-orange-700 bg-white">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-slate-600 mb-1">備註（選填）</label>
+                        <input type="text" id="workoutRemark" placeholder="例如：配速 6:30、深蹲 4 組、心跳約 135..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 justify-end pt-1">
+                        <button type="button" id="aiEstimateWorkoutBtn" onclick="estimateNewWorkoutWithAI()" class="flex-1 sm:flex-none bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold px-4 py-2.5 rounded-xl text-sm transition whitespace-nowrap">
+                            ✨ AI 估算熱量
+                        </button>
+                        <button type="button" onclick="addWorkoutRecord()" class="flex-1 sm:flex-none bg-orange-600 hover:bg-orange-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition shadow-sm whitespace-nowrap">
+                            ＋ 新增這筆運動
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 3: DAILY STATUS (WATER & POOP) -->
+                <div id="qaPanelStatus" class="hidden space-y-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70">
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">日期選擇</label>
+                            <input type="date" id="statusDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="loadStatusInputsForDate(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">當日喝水量 (ml)</label>
+                            <input type="number" inputmode="numeric" id="statusWater" value="2500" min="0" step="100" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">當日排便次數</label>
+                            <input type="number" inputmode="numeric" id="statusPoop" value="1" min="0" max="20" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <button type="button" onclick="saveDailyStatus()" class="col-span-2 sm:col-span-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition shadow-sm">
+                            💾 儲存此日喝水與排便狀態
+                        </button>
+                    </div>
+
+                    <div>
+                        <div class="text-xs font-semibold text-slate-500 mb-2">已記錄的每日狀態（點擊可切換日期）</div>
+                        <div id="dailyStatusList" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal 1: AI Settings Modal -->
     <div id="aiSettingsModal" onclick="if(event.target===this) closeAiSettingsModal()" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1934,6 +1966,11 @@
             document.getElementById('workoutRemark').value = '';
             document.getElementById('workoutHistorySelect').value = '';
 
+            // Sync dashboard to the logged date so the user immediately sees the new workout
+            if (document.getElementById('dashboardDate').value !== dateVal) {
+                document.getElementById('dashboardDate').value = dateVal;
+            }
+            closeQuickAddModal();
             renderWorkouts();
             renderRecords();
             renderDashboard();
@@ -2078,7 +2115,7 @@
             });
 
             if (list.length === 0) {
-                container.innerHTML = `<p class="text-center text-slate-400 text-sm py-6">${workoutViewMode === 'selectedDate' ? `${escapeHtml(currentDashDate)} 尚無運動紀錄，請於上方輸入並新增。` : '尚無任何運動紀錄。'}</p>`;
+                container.innerHTML = `<p class="text-center text-slate-400 text-sm py-5">${workoutViewMode === 'selectedDate' ? `${escapeHtml(currentDashDate)} 尚無運動紀錄，可點擊下方「＋ 新增當日紀錄」加入。` : '尚無任何運動紀錄。'}</p>`;
                 return;
             }
 
@@ -2197,6 +2234,10 @@
             dailyStatusMap[date] = { water, poop };
             await StorageDB.saveDailyStatus(date, dailyStatusMap[date]);
 
+            if (document.getElementById('dashboardDate').value !== date) {
+                document.getElementById('dashboardDate').value = date;
+            }
+            closeQuickAddModal();
             renderDailyStatusBadges();
             renderDashboard();
             renderRecords();
@@ -2555,6 +2596,92 @@
         }
 
         // ============================================================
+        // 8c. Floating Quick-Add Modal Controller (Today & Now Defaults)
+        // ============================================================
+        function getDefaultMealTypeByNow() {
+            const hour = new Date().getHours();
+            if (hour >= 5 && hour < 11) return '早餐';
+            if (hour >= 11 && hour < 16) return '午餐';
+            if (hour >= 16 && hour < 21) return '晚餐';
+            return '點心／其他';
+        }
+
+        function updateQuickAddDateHint(activeDate) {
+            const today = getLocalTodayStr();
+            const dashDate = document.getElementById('dashboardDate').value || today;
+            const hintEl = document.getElementById('quickAddDateHint');
+            const useDashBtn = document.getElementById('quickAddUseDashDateBtn');
+            const nowMeal = getDefaultMealTypeByNow();
+
+            if (hintEl) {
+                hintEl.textContent = activeDate === today
+                    ? `已預設今天 ${formatDateSlash(today)}（${getWeekdayZh(today)}）· ${nowMeal}`
+                    : `目前記錄日期：${formatDateSlash(activeDate)}（${getWeekdayZh(activeDate)}）`;
+            }
+            if (useDashBtn) {
+                if (dashDate !== activeDate) {
+                    useDashBtn.textContent = `改記在檢視日期 (${formatDateShort(dashDate)})`;
+                    useDashBtn.classList.remove('hidden');
+                } else {
+                    useDashBtn.classList.add('hidden');
+                }
+            }
+        }
+
+        function applyDashboardDateToQuickAdd() {
+            const dashDate = document.getElementById('dashboardDate').value || getLocalTodayStr();
+            document.getElementById('recordDate').value = dashDate;
+            document.getElementById('workoutDate').value = dashDate;
+            document.getElementById('statusDate').value = dashDate;
+            const st = dailyStatusMap[dashDate];
+            document.getElementById('statusWater').value = st ? st.water : (settings.goalWater || 2500);
+            document.getElementById('statusPoop').value = st ? st.poop : 1;
+            updateQuickAddDateHint(dashDate);
+        }
+
+        function openQuickAddModal(tab = 'meal', preferToday = true) {
+            const today = getLocalTodayStr();
+            const dashDate = document.getElementById('dashboardDate').value || today;
+            const targetDate = preferToday ? today : dashDate;
+
+            document.getElementById('recordDate').value = targetDate;
+            document.getElementById('workoutDate').value = targetDate;
+            document.getElementById('statusDate').value = targetDate;
+            document.getElementById('mealTypeSelect').value = getDefaultMealTypeByNow();
+
+            const st = dailyStatusMap[targetDate];
+            document.getElementById('statusWater').value = st ? st.water : (settings.goalWater || 2500);
+            document.getElementById('statusPoop').value = st ? st.poop : 1;
+
+            updateQuickAddDateHint(targetDate);
+            switchQuickAddTab(tab);
+            document.getElementById('quickAddModal').classList.remove('hidden');
+        }
+
+        function closeQuickAddModal() {
+            const modal = document.getElementById('quickAddModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function switchQuickAddTab(tab) {
+            const tabs = {
+                meal: { btn: document.getElementById('qaTabMeal'), panel: document.getElementById('qaPanelMeal'), activeCls: 'py-2 rounded-lg bg-white text-emerald-700 shadow-sm transition' },
+                workout: { btn: document.getElementById('qaTabWorkout'), panel: document.getElementById('qaPanelWorkout'), activeCls: 'py-2 rounded-lg bg-white text-orange-700 shadow-sm transition' },
+                status: { btn: document.getElementById('qaTabStatus'), panel: document.getElementById('qaPanelStatus'), activeCls: 'py-2 rounded-lg bg-white text-sky-700 shadow-sm transition' }
+            };
+            Object.entries(tabs).forEach(([key, cfg]) => {
+                if (!cfg.btn || !cfg.panel) return;
+                if (key === tab) {
+                    cfg.btn.className = cfg.activeCls;
+                    cfg.panel.classList.remove('hidden');
+                } else {
+                    cfg.btn.className = 'py-2 rounded-lg text-slate-600 hover:text-slate-800 transition';
+                    cfg.panel.classList.add('hidden');
+                }
+            });
+        }
+
+        // ============================================================
         // 9. Add Records (Photo Upload, Drag & Drop, Paste, Manual)
         // ============================================================
         function switchAddMode(mode) {
@@ -2633,6 +2760,13 @@
             if (camInput) camInput.value = '';
             if (hintInput) hintInput.value = '';
             if (portionSelect) portionSelect.value = '1';
+
+            if (createdIds.length > 0) {
+                if (document.getElementById('dashboardDate').value !== dateVal) {
+                    document.getElementById('dashboardDate').value = dateVal;
+                }
+                closeQuickAddModal();
+            }
             renderRecords();
             renderDashboard();
 
@@ -2695,6 +2829,10 @@
             document.getElementById('manualFoodName').value = '';
             document.getElementById('manualRemark').value = '';
             if (portionSelect) portionSelect.value = '1';
+            if (document.getElementById('dashboardDate').value !== dateVal) {
+                document.getElementById('dashboardDate').value = dateVal;
+            }
+            closeQuickAddModal();
             renderRecords();
             renderDashboard();
             const pctText = portionRatio !== 1 ? `（食用 ${Math.round(portionRatio * 100)}%：${newRecord.calories} kcal）` : '';
@@ -2816,7 +2954,7 @@
             visibleCountEl.textContent = filtered.length;
 
             if (records.length === 0) {
-                container.innerHTML = '<p id="emptyState" class="text-center text-slate-400 py-10">尚無餐點記錄，請於上方上傳照片或手動新增。</p>';
+                container.innerHTML = '<p id="emptyState" class="text-center text-slate-400 py-10">尚無餐點記錄，請點擊下方「＋ 新增當日紀錄」按鈕開始記錄。</p>';
                 return;
             }
             if (filtered.length === 0) {
@@ -4034,6 +4172,7 @@
             // Close modals & calendar on Escape key
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    closeQuickAddModal();
                     closeAiSettingsModal();
                     closeGoalSettingsModal();
                     closeExcelExportModal();
