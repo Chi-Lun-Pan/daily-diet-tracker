@@ -4,12 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="referrer" content="strict-origin">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://accounts.google.com https://generativelanguage.googleapis.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://accounts.google.com https://generativelanguage.googleapis.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="飲食紀錄">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#059669">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
     <title>每日飲食記錄與狀態產生器</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -19,13 +22,21 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        html, body {
+            overscroll-behavior-y: none;
+        }
         body {
             font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
             -webkit-tap-highlight-color: transparent;
-            padding-bottom: max(6.5rem, calc(env(safe-area-inset-bottom) + 5.5rem));
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
         }
         button, input, select, textarea {
             touch-action: manipulation;
+        }
+        header, nav, button {
+            -webkit-user-select: none;
+            user-select: none;
         }
         /* Prevent iOS Safari auto-zoom on inputs smaller than 16px */
         @media (max-width: 640px) {
@@ -51,47 +62,53 @@
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     </style>
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800 pb-20">
+<body class="bg-slate-50 min-h-screen text-slate-800">
 
     <!-- Toast Notification Container -->
-    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <div id="toastContainer" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <!-- Main Container -->
-    <div class="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div class="max-w-5xl mx-auto px-3 pt-3 sm:p-6 lg:p-8">
 
-        <!-- Header -->
-        <header class="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-2xl p-6 shadow-lg mb-6">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold flex items-center gap-2.5 tracking-tight">
-                        <span>🍽️</span> 每日飲食記錄與狀態產生器
-                    </h1>
-                    <p class="mt-1.5 text-emerald-100 text-sm">
-                        自動本機儲存 · Gemini AI 照片熱量辨識 · 原生 Excel (.xlsx) 嵌圖報表
-                    </p>
+        <!-- Compact Native App-Style Header -->
+        <header class="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-2xl px-4 py-3.5 sm:px-6 sm:py-5 shadow-md mb-4 sm:mb-6">
+            <div class="flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="switchAppPage('home')">
+                    <img src="/icons/icon-192.png" alt="App Icon" class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl shadow-sm ring-2 ring-white/25 flex-shrink-0 object-cover bg-emerald-700">
+                    <div class="min-w-0">
+                        <h1 class="text-lg sm:text-2xl font-bold tracking-tight truncate">每日飲食紀錄</h1>
+                        <p class="hidden sm:block text-emerald-100 text-xs mt-0.5 truncate">
+                            AI 照片熱量辨識 · 行事曆追蹤 · 運動消耗 · Excel 報表
+                        </p>
+                    </div>
                 </div>
-                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-                    <div id="authHeaderSlot" class="hidden col-span-2 sm:col-span-1 flex items-center justify-center sm:justify-start"></div>
-                    <button onclick="openAiSettingsModal()" id="aiSettingsBtn" class="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2.5 sm:py-2 rounded-xl transition flex items-center justify-center gap-2">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                    <div id="authHeaderSlot" class="hidden flex items-center"></div>
+                    <button onclick="openAiSettingsModal()" id="aiSettingsBtn" class="bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
                         <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>
-                        <span>✨ AI 設定</span>
+                        <span class="hidden sm:inline">✨ AI 設定</span>
+                        <span class="sm:hidden">AI</span>
                     </button>
-                    <button onclick="openGoalSettingsModal()" id="goalSettingsBtn" class="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2.5 sm:py-2 rounded-xl transition flex items-center justify-center gap-1.5">
-                        <span>🎯 目標設定</span>
+                    <button onclick="switchAppPage('calendar')" class="hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition items-center gap-1.5">
+                        <span>📅</span><span>行事曆</span>
                     </button>
-                    <button onclick="exportBackupJSON()" class="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2.5 sm:py-2 rounded-xl transition text-center" title="匯出 JSON 備份檔">
-                        💾 匯出備份
+                    <button onclick="openGoalSettingsModal()" id="goalSettingsBtn" class="hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition items-center gap-1.5">
+                        <span>🎯 目標</span>
                     </button>
-                    <button onclick="document.getElementById('backupImportInput').click()" class="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2.5 sm:py-2 rounded-xl transition text-center" title="匯入 JSON 備份檔">
-                        📂 匯入備份
+                    <button onclick="openExcelExportModal()" class="hidden md:inline-flex bg-white text-emerald-800 hover:bg-emerald-50 active:scale-95 text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition items-center gap-1.5">
+                        <span>📊</span> 匯出
+                    </button>
+                    <button type="button" id="pwaInstallBtn" onclick="handlePwaInstallClick()" class="hidden bg-emerald-950/40 hover:bg-emerald-950/60 active:scale-95 backdrop-blur-sm border border-emerald-200/35 text-emerald-50 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 rounded-xl transition flex items-center justify-center gap-1" title="安裝到手機主畫面，像原生 App 一樣全螢幕使用">
+                        <span>📲</span>
+                        <span class="hidden sm:inline">安裝 App</span>
                     </button>
                     <input type="file" id="backupImportInput" accept=".json,application/json" class="hidden" onchange="importBackupJSON(this.files[0])">
-                    <button onclick="openExcelExportModal()" class="col-span-2 sm:col-span-1 bg-white text-emerald-800 hover:bg-emerald-50 text-sm font-bold px-4 py-2.5 sm:py-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
-                        <span>📊</span> 匯出 Excel
-                    </button>
                 </div>
             </div>
         </header>
+
+        <!-- ==================== PAGE 1: HOME ==================== -->
+        <div id="appPageHome">
 
         <!-- Daily Dashboard Summary -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 mb-6">
@@ -402,31 +419,264 @@
 
         <!-- Action Footer -->
         <div id="actionFooter" class="hidden flex flex-col sm:flex-row items-center justify-center gap-3">
-            <button onclick="openExcelExportModal()" id="exportExcelBottomBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-8 py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+            <button onclick="openExcelExportModal()" id="exportExcelBottomBtn" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold px-8 py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
                 <span>📊</span> 匯出原生 Excel 報表 (.xlsx 含嵌圖與每日統計)
             </button>
         </div>
+        </div>
+        <!-- ==================== END PAGE 1: HOME ==================== -->
+
+        <!-- ==================== PAGE 2: DEDICATED CALENDAR VIEW ==================== -->
+        <div id="appPageCalendar" class="hidden space-y-4">
+            <!-- Monthly Calendar Card -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="shiftCalPageMonth(-1)" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold transition" title="上個月">◀</button>
+                        <select id="calPageYearSelect" onchange="onCalPageYearMonthChange()" class="text-sm sm:text-base font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                        <select id="calPageMonthSelect" onchange="onCalPageYearMonthChange()" class="text-sm sm:text-base font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                        <button type="button" onclick="shiftCalPageMonth(1)" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold transition" title="下個月">▶</button>
+                    </div>
+                    <button type="button" onclick="jumpCalPageToday()" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 border border-emerald-200 rounded-xl transition">回到今天</button>
+                </div>
+
+                <!-- Monthly Stats Strip -->
+                <div class="grid grid-cols-4 gap-2 mb-4 text-center">
+                    <div class="bg-slate-50 border border-slate-200/70 rounded-xl py-2 px-1">
+                        <div class="text-[10px] sm:text-xs text-slate-500">記錄天數</div>
+                        <div id="calStatActiveDays" class="text-sm sm:text-base font-bold text-slate-800">0 天</div>
+                    </div>
+                    <div class="bg-emerald-50/70 border border-emerald-200/60 rounded-xl py-2 px-1">
+                        <div class="text-[10px] sm:text-xs text-emerald-700">日均攝取</div>
+                        <div id="calStatAvgCal" class="text-sm sm:text-base font-bold text-emerald-800">0</div>
+                    </div>
+                    <div class="bg-orange-50/70 border border-orange-200/60 rounded-xl py-2 px-1">
+                        <div class="text-[10px] sm:text-xs text-orange-700">本月運動</div>
+                        <div id="calStatWorkoutCount" class="text-sm sm:text-base font-bold text-orange-700">0 次</div>
+                    </div>
+                    <div class="bg-sky-50/70 border border-sky-200/60 rounded-xl py-2 px-1">
+                        <div class="text-[10px] sm:text-xs text-sky-700">喝水達標</div>
+                        <div id="calStatWaterMetDays" class="text-sm sm:text-base font-bold text-sky-700">0 天</div>
+                    </div>
+                </div>
+
+                <!-- Weekday Headers -->
+                <div class="grid grid-cols-7 text-center text-xs font-semibold text-slate-400 mb-1.5">
+                    <span class="text-rose-400">日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="text-sky-500">六</span>
+                </div>
+
+                <!-- Calendar Day Grid -->
+                <div id="calPageGrid" class="grid grid-cols-7 gap-1 sm:gap-1.5"></div>
+
+                <!-- Legend -->
+                <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>餐點</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span>運動</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>喝水／排便</span>
+                        <span class="flex items-center gap-1"><span>⭐</span>運動達標</span>
+                    </div>
+                    <span class="text-slate-400">點擊日期查看當日明細</span>
+                </div>
+            </section>
+
+            <!-- Selected Day Full Detail Panel -->
+            <section id="calPageDetailCard" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="shiftCalPageSelectedDay(-1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold flex items-center justify-center transition" title="前一天">◀</button>
+                        <div>
+                            <h3 id="calDetailDateTitle" class="text-base sm:text-lg font-bold text-slate-800">----/--/--</h3>
+                            <span id="calDetailDateSub" class="text-xs text-slate-500">週-</span>
+                        </div>
+                        <button type="button" onclick="shiftCalPageSelectedDay(1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold flex items-center justify-center transition" title="後一天">▶</button>
+                    </div>
+                    <button type="button" onclick="openSelectedCalDateInHome()" class="text-xs font-semibold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-3 py-1.5 rounded-xl transition">
+                        於主頁編輯 ↗
+                    </button>
+                </div>
+
+                <!-- Quick Add Buttons for this exact Date -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="openQuickAddForCalPage('meal')" class="py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:scale-95 border border-emerald-200 text-emerald-800 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <span>🍽️</span><span>記這天餐點</span>
+                    </button>
+                    <button type="button" onclick="openQuickAddForCalPage('workout')" class="py-2.5 px-2 rounded-xl bg-orange-50 hover:bg-orange-100 active:scale-95 border border-orange-200 text-orange-800 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <span>🏃</span><span>記這天運動</span>
+                    </button>
+                    <button type="button" onclick="openQuickAddForCalPage('status')" class="py-2.5 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 border border-sky-200 text-sky-800 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <span>💧</span><span>記喝水排便</span>
+                    </button>
+                </div>
+
+                <!-- Selected Day Summary Stats -->
+                <div id="calDetailSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+                <!-- Selected Day Meals -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🍽️ 當日餐點紀錄 <span id="calDetailMealCountBadge" class="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">0</span></h4>
+                    </div>
+                    <div id="calDetailMealsList" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Selected Day Workouts -->
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🏃 當日運動紀錄 <span id="calDetailWorkoutCountBadge" class="text-xs font-semibold bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full">0</span></h4>
+                    </div>
+                    <div id="calDetailWorkoutsList" class="space-y-2"></div>
+                </div>
+            </section>
+        </div>
+        <!-- ==================== END PAGE 2: CALENDAR ==================== -->
+
+        <!-- ==================== PAGE 3: APP SETTINGS & TOOLS ==================== -->
+        <div id="appPageSettings" class="hidden space-y-4">
+            <!-- Account & Cloud Security Card -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="px-4 py-3 bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">帳號與安全</div>
+                <div id="settingsPageAuthRow" class="p-4 flex items-center justify-between gap-3">
+                    <div class="text-sm text-slate-600">檢查登入狀態中...</div>
+                </div>
+            </section>
+
+            <!-- AI & Goals Group -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden divide-y divide-slate-100">
+                <div class="px-4 py-3 bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-wider">AI 與個人目標</div>
+                <button type="button" onclick="openAiSettingsModal()" class="w-full px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg flex-shrink-0">✨</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">AI 辨識與模型設定</div>
+                            <div id="settingsSummaryAi" class="text-xs text-slate-500 truncate">自動挑選最佳模型</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 text-sm">›</span>
+                </button>
+                <button type="button" onclick="openGoalSettingsModal()" class="w-full px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg flex-shrink-0">🎯</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">每日營養、運動與狀態目標</div>
+                            <div id="settingsSummaryGoals" class="text-xs text-slate-500 truncate">熱量 2000 kcal · 喝水 2500 ml</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 text-sm">›</span>
+                </button>
+                <button type="button" onclick="openWaterPresetsModal()" class="w-full px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg flex-shrink-0">💧</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">自訂喝水 ml 快捷按鈕</div>
+                            <div id="settingsSummaryWater" class="text-xs text-slate-500 truncate">250 ml / 500 ml</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 text-sm">›</span>
+                </button>
+            </section>
+
+            <!-- Export & Data Group -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden divide-y divide-slate-100">
+                <div class="px-4 py-3 bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-wider">報表與資料備份</div>
+                <button type="button" onclick="openExcelExportModal()" class="w-full px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg flex-shrink-0">📊</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">匯出 Excel 報表／傳送到 LINE</div>
+                            <div class="text-xs text-slate-500">自訂日期範圍，自動嵌入餐點照片與每日統計</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 text-sm">›</span>
+                </button>
+                <button type="button" onclick="exportBackupJSON()" class="w-full px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg flex-shrink-0">💾</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">匯出 JSON 完整備份</div>
+                            <div id="settingsSummaryStorage" class="text-xs text-slate-500">含所有照片、餐點、運動與身體狀態</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 text-sm">›</span>
+                </button>
+                <button type="button" onclick="document.getElementById('backupImportInput').click()" class="w-full px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg flex-shrink-0">📂</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">從 JSON 備份還原資料</div>
+                            <div class="text-xs text-slate-500">換手機或跨裝置轉移紀錄時使用</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 text-sm">›</span>
+                </button>
+                <button type="button" onclick="handlePwaInstallClick()" class="w-full px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg flex-shrink-0">📲</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">安裝到手機主畫面（App 模式）</div>
+                            <div id="settingsSummaryPwa" class="text-xs text-slate-500">iOS Safari / Android Chrome 全螢幕獨立使用</div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 text-sm">›</span>
+                </button>
+                <button type="button" onclick="clearAll()" class="w-full px-4 py-3.5 hover:bg-red-50/70 active:bg-red-50 flex items-center justify-between gap-3 text-left transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center text-lg flex-shrink-0">🗑️</span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-red-600">清空全部本機紀錄</div>
+                            <div class="text-xs text-slate-400">清除此瀏覽器中的所有飲食、運動與狀態資料</div>
+                        </div>
+                    </div>
+                    <span class="text-red-300 text-sm">›</span>
+                </button>
+            </section>
+        </div>
+        <!-- ==================== END PAGE 3: SETTINGS ==================== -->
 
         <!-- Storage Info Footer -->
-        <footer class="mt-8 text-center text-xs text-slate-400">
-            <span id="storageStatusText">💾 本機儲存就緒 (IndexedDB)</span> · 所有紀錄與照片皆儲存於你的瀏覽器本機，重新整理不會遺失。
+        <footer class="mt-6 mb-4 text-center text-xs text-slate-400">
+            <span id="storageStatusText">💾 本機儲存就緒 (IndexedDB)</span> · 所有紀錄與照片皆儲存於你的裝置本機。
         </footer>
     </div>
 
     <!-- Hidden file input for replacing/adding photo on an existing record -->
     <input type="file" id="replacePhotoInput" accept="image/*" class="hidden" onchange="handleReplacePhoto(this.files[0])">
 
-    <!-- Floating Bottom-Center Quick-Add Button -->
-    <div id="floatingAddDock" class="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none" style="bottom: max(1.25rem, env(safe-area-inset-bottom));">
-        <button type="button" onclick="openQuickAddModal('meal', true)" class="pointer-events-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white font-bold px-6 py-3.5 rounded-full shadow-xl ring-4 ring-white/80 transition flex items-center gap-2 text-sm sm:text-base whitespace-nowrap">
-            <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-lg leading-none">＋</span>
-            <span>新增當日紀錄</span>
-        </button>
-    </div>
+    <!-- Native App Bottom Tab Bar with Raised Center FAB -->
+    <nav id="appBottomNav" aria-label="主要導覽列" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.07)]" style="padding-bottom: env(safe-area-inset-bottom);">
+        <div class="max-w-lg mx-auto grid grid-cols-5 items-center h-16 px-1">
+            <button type="button" id="navTabHome" onclick="switchAppPage('home')" class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-emerald-600 font-bold active:scale-95 transition">
+                <span class="text-xl leading-none">🏠</span>
+                <span class="text-[11px] leading-tight">今日</span>
+            </button>
+            <button type="button" id="navTabCalendar" onclick="switchAppPage('calendar')" class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-slate-500 hover:text-slate-800 font-medium active:scale-95 transition">
+                <span class="text-xl leading-none">📅</span>
+                <span class="text-[11px] leading-tight">行事曆</span>
+            </button>
+            <div class="flex flex-col items-center justify-center relative">
+                <button type="button" onclick="openQuickAddForActiveContext()" aria-label="新增當日紀錄" class="-mt-7 w-14 h-14 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 active:scale-95 text-white shadow-lg shadow-emerald-600/35 ring-4 ring-white flex items-center justify-center text-3xl font-light leading-none transition">
+                    ＋
+                </button>
+                <span class="text-[10px] font-semibold text-emerald-700 mt-0.5 leading-tight">記錄</span>
+            </div>
+            <button type="button" id="navTabExport" onclick="openExcelExportModal()" class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-slate-500 hover:text-slate-800 font-medium active:scale-95 transition">
+                <span class="text-xl leading-none">📊</span>
+                <span class="text-[11px] leading-tight">匯出</span>
+            </button>
+            <button type="button" id="navTabSettings" onclick="switchAppPage('settings')" class="flex flex-col items-center justify-center gap-0.5 py-1.5 text-slate-500 hover:text-slate-800 font-medium active:scale-95 transition">
+                <span class="text-xl leading-none">⚙️</span>
+                <span class="text-[11px] leading-tight">我的</span>
+            </button>
+        </div>
+    </nav>
 
     <!-- Modal 0: Quick-Add Drawer / Modal (Meal, Workout, Daily Status) -->
     <div id="quickAddModal" onclick="if(event.target===this) closeQuickAddModal()" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
         <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 max-h-[92dvh] flex flex-col">
+            <!-- Mobile Sheet Drag Handle -->
+            <div class="sm:hidden bg-gradient-to-r from-emerald-600 to-teal-700 pt-2 pb-0.5 flex justify-center flex-shrink-0">
+                <div class="w-10 h-1 rounded-full bg-white/40"></div>
+            </div>
             <!-- Modal Header -->
             <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-5 py-4 flex items-center justify-between flex-shrink-0">
                 <div>
@@ -1066,6 +1316,61 @@
             </div>
             <div class="bg-slate-50 px-5 py-3 flex justify-end border-t border-slate-200">
                 <button type="button" onclick="closeGoogleLoginModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg transition">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 6: PWA Install Guide Modal (iOS & Android) -->
+    <div id="pwaInstallModal" onclick="if(event.target===this) closePwaInstallModal()" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2">📲 安裝到手機主畫面（App 模式）</h3>
+                <button type="button" onclick="closePwaInstallModal()" class="text-emerald-100 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-4 text-sm text-slate-700 max-h-[78vh] overflow-y-auto">
+                <div class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                    <img src="/icons/icon-192.png" alt="飲食紀錄 App 圖示" class="w-12 h-12 rounded-2xl shadow-sm flex-shrink-0">
+                    <div class="text-xs leading-relaxed">
+                        <div class="font-bold text-emerald-900 text-sm">飲食紀錄 App</div>
+                        <div class="text-emerald-800/80">安裝後即享全螢幕無網址列、專屬桌面圖示、離線開啟與長按快捷記錄。</div>
+                    </div>
+                </div>
+
+                <!-- One-tap Native Install Button (shown on Android/Chrome/Edge when prompt is ready) -->
+                <div id="pwaNativePromptBox" class="hidden">
+                    <button type="button" onclick="triggerNativePwaInstall()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                        <span>⬇️</span>
+                        <span>立即一鍵安裝到桌面</span>
+                    </button>
+                </div>
+
+                <!-- LINE / In-App Browser Warning -->
+                <div id="pwaInAppBrowserNotice" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 leading-relaxed">
+                    ⚠️ 偵測到你正在 <strong>LINE 或 App 內建瀏覽器</strong>開啟。請先點右上／右下選單選擇 <strong>「以預設瀏覽器開啟（Safari / Chrome）」</strong>，才能安裝到手機主畫面！
+                </div>
+
+                <!-- iOS Safari Steps -->
+                <div id="pwaIosSteps" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+                    <div class="font-bold text-slate-800 flex items-center gap-1.5">🍎 iPhone / iPad（Safari 安裝步驟）</div>
+                    <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
+                        <li>點擊 Safari 畫面最下方的 <strong>「分享」圖示（方框＋向上箭頭 ⬆️）</strong></li>
+                        <li>在選單往下滑，點擊 <strong>「加入主畫面（Add to Home Screen）」</strong></li>
+                        <li>點擊右上角 <strong>「新增」</strong>，桌面上就會出現專屬 App 圖示！</li>
+                    </ol>
+                </div>
+
+                <!-- Android Chrome Steps -->
+                <div id="pwaAndroidSteps" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+                    <div class="font-bold text-slate-800 flex items-center gap-1.5">🤖 Android（Chrome 安裝步驟）</div>
+                    <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
+                        <li>點擊 Chrome 右上角 <strong>「⋮」選單</strong></li>
+                        <li>選擇 <strong>「安裝應用程式」</strong> 或 <strong>「加到主畫面」</strong></li>
+                        <li>確認 <strong>「安裝」</strong> 後，桌面上即會出現獨立 App 圖示（長按圖示還可一鍵快拍餐點／記運動）。</li>
+                    </ol>
+                </div>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 flex justify-end border-t border-slate-200">
+                <button type="button" onclick="closePwaInstallModal()" class="px-4 py-2 text-sm font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-lg transition">知道了</button>
             </div>
         </div>
     </div>
@@ -1871,22 +2176,23 @@
                     : `<span class="w-6 h-6 rounded-full bg-white/25 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">${escapeHtml((backendConfig.user.name || backendConfig.user.email || 'U').charAt(0).toUpperCase())}</span>`;
                 const displayName = backendConfig.user.name || backendConfig.user.email;
                 slot.innerHTML = `
-                    <div class="w-full sm:w-auto bg-white/15 backdrop-blur-sm border border-white/25 text-white text-xs font-medium px-2.5 py-1.5 rounded-xl flex items-center justify-between sm:justify-start gap-2">
-                        <div class="flex items-center gap-1.5 min-w-0">
+                    <div class="bg-white/15 backdrop-blur-sm border border-white/25 text-white text-xs font-medium px-2 sm:px-2.5 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <button type="button" onclick="switchAppPage('settings')" class="flex items-center gap-1.5 min-w-0" title="${escapeHtml(backendConfig.user.email)}">
                             ${safePic}
-                            <span class="truncate max-w-[130px]" title="${escapeHtml(backendConfig.user.email)}">${escapeHtml(displayName)}</span>
-                        </div>
-                        <button type="button" onclick="logoutGoogleAccount()" class="bg-white/15 hover:bg-white/30 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition flex-shrink-0">登出</button>
+                            <span class="hidden sm:inline truncate max-w-[110px]">${escapeHtml(displayName)}</span>
+                        </button>
+                        <button type="button" onclick="logoutGoogleAccount()" class="hidden sm:inline-block bg-white/15 hover:bg-white/30 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition flex-shrink-0">登出</button>
                     </div>
                 `;
             } else {
                 slot.innerHTML = `
-                    <button type="button" onclick="openGoogleLoginModal()" class="w-full sm:w-auto bg-amber-300 hover:bg-amber-200 text-slate-900 text-sm font-bold px-3.5 py-2.5 sm:py-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                    <button type="button" onclick="openGoogleLoginModal()" class="bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-900 text-xs sm:text-sm font-bold px-2.5 sm:px-3.5 py-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1 whitespace-nowrap">
                         <span>🔐</span>
-                        <span>Google 登入</span>
+                        <span>登入</span>
                     </button>
                 `;
             }
+            if (typeof renderSettingsPageSummary === 'function') renderSettingsPageSummary();
         }
 
         function openGoogleLoginModal() {
@@ -3483,6 +3789,10 @@
             const calPopover = document.getElementById('dashboardCalendarPopover');
             if (calPopover && !calPopover.classList.contains('hidden')) {
                 renderDashboardCalendar();
+            }
+            if (typeof activeAppPage !== 'undefined') {
+                if (activeAppPage === 'calendar') renderCalendarPage();
+                if (activeAppPage === 'settings') renderSettingsPageSummary();
             }
 
             const dayRecs = records.filter(r => r.rawDate === date);
@@ -5443,6 +5753,7 @@
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     resolveConfirmDialog(false);
+                    closePwaInstallModal();
                     closeGoogleLoginModal();
                     closeWaterPresetsModal();
                     closeQuickAddModal();
@@ -5461,6 +5772,619 @@
                     closeDashboardCalendar();
                 }
             });
+        }
+
+        // ============================================================
+        // 14. PWA Registration, Install Prompt & Home Screen Shortcuts
+        // ============================================================
+        let deferredPwaPrompt = null;
+
+        function isRunningAsStandalonePwa() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function detectMobilePlatformInfo() {
+            const ua = navigator.userAgent || '';
+            const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            const isAndroid = /Android/i.test(ua);
+            const isInAppBrowser = /(Line\/|FBAN|FBAV|Instagram|MicroMessenger)/i.test(ua);
+            return { isIos, isAndroid, isInAppBrowser };
+        }
+
+        function updatePwaInstallButtonVisibility() {
+            const btn = document.getElementById('pwaInstallBtn');
+            if (!btn) return;
+            if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+                btn.classList.add('hidden');
+                return;
+            }
+            if (isRunningAsStandalonePwa()) {
+                btn.classList.add('hidden');
+                return;
+            }
+            const { isIos, isAndroid } = detectMobilePlatformInfo();
+            const shouldShow = Boolean(deferredPwaPrompt) || isIos || isAndroid;
+            btn.classList.toggle('hidden', !shouldShow);
+        }
+
+        function openPwaInstallModal() {
+            const modal = document.getElementById('pwaInstallModal');
+            if (!modal) return;
+            const { isIos, isAndroid, isInAppBrowser } = detectMobilePlatformInfo();
+            const nativeBox = document.getElementById('pwaNativePromptBox');
+            const inAppBox = document.getElementById('pwaInAppBrowserNotice');
+            const iosBox = document.getElementById('pwaIosSteps');
+            const androidBox = document.getElementById('pwaAndroidSteps');
+
+            if (nativeBox) nativeBox.classList.toggle('hidden', !deferredPwaPrompt);
+            if (inAppBox) inAppBox.classList.toggle('hidden', !isInAppBrowser);
+            if (iosBox && androidBox) {
+                if (isIos) {
+                    iosBox.classList.remove('hidden');
+                    androidBox.classList.add('hidden');
+                } else if (isAndroid) {
+                    iosBox.classList.add('hidden');
+                    androidBox.classList.remove('hidden');
+                } else {
+                    iosBox.classList.remove('hidden');
+                    androidBox.classList.remove('hidden');
+                }
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closePwaInstallModal() {
+            const modal = document.getElementById('pwaInstallModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function triggerNativePwaInstall() {
+            if (!deferredPwaPrompt) {
+                openPwaInstallModal();
+                return;
+            }
+            const promptEvent = deferredPwaPrompt;
+            deferredPwaPrompt = null;
+            try {
+                promptEvent.prompt();
+                const choice = await promptEvent.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    closePwaInstallModal();
+                    showToast('🎉 正在安裝「飲食紀錄」App 到你的主畫面！', 'success');
+                }
+            } catch {}
+            updatePwaInstallButtonVisibility();
+        }
+
+        function handlePwaInstallClick() {
+            if (deferredPwaPrompt) {
+                triggerNativePwaInstall();
+            } else {
+                openPwaInstallModal();
+            }
+        }
+
+        function initPwaFeatures() {
+            if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+                return;
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPwaPrompt = e;
+                updatePwaInstallButtonVisibility();
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredPwaPrompt = null;
+                closePwaInstallModal();
+                updatePwaInstallButtonVisibility();
+                showToast('✅ 「飲食紀錄」App 已安裝完成！', 'success');
+            });
+
+            updatePwaInstallButtonVisibility();
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
+                    console.warn('Service Worker registration skipped:', err);
+                });
+            }
+
+            // Handle Home Screen Shortcut deep links (?quickAdd=meal|workout|status)
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const qaTab = params.get('quickAdd');
+                if (qaTab && ['meal', 'workout', 'status'].includes(qaTab)) {
+                    openQuickAddModal(qaTab, true);
+                    const cleanUrl = window.location.pathname + window.location.hash;
+                    window.history.replaceState({}, '', cleanUrl);
+                }
+            } catch {}
+        }
+
+        // ============================================================
+        // 15. Native App Navigation, Full Calendar Page & Settings Hub
+        // ============================================================
+        let activeAppPage = 'home';
+        let calPageYear = new Date().getFullYear();
+        let calPageMonth = new Date().getMonth();
+        let calPageSelectedDate = '';
+
+        function switchAppPage(page) {
+            if (!['home', 'calendar', 'settings'].includes(page)) page = 'home';
+            activeAppPage = page;
+
+            const pages = {
+                home: document.getElementById('appPageHome'),
+                calendar: document.getElementById('appPageCalendar'),
+                settings: document.getElementById('appPageSettings')
+            };
+            Object.entries(pages).forEach(([key, el]) => {
+                if (!el) return;
+                el.classList.toggle('hidden', key !== page);
+            });
+
+            const navTabs = {
+                home: document.getElementById('navTabHome'),
+                calendar: document.getElementById('navTabCalendar'),
+                settings: document.getElementById('navTabSettings')
+            };
+            Object.entries(navTabs).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === page) {
+                    btn.className = 'flex flex-col items-center justify-center gap-0.5 py-1.5 text-emerald-600 font-bold active:scale-95 transition';
+                } else {
+                    btn.className = 'flex flex-col items-center justify-center gap-0.5 py-1.5 text-slate-500 hover:text-slate-800 font-medium active:scale-95 transition';
+                }
+            });
+
+            closeDashboardCalendar();
+
+            if (page === 'calendar') {
+                if (!calPageSelectedDate) {
+                    calPageSelectedDate = document.getElementById('dashboardDate')?.value || getLocalTodayStr();
+                }
+                const d = parseLocalDate(calPageSelectedDate);
+                calPageYear = d.getFullYear();
+                calPageMonth = d.getMonth();
+                renderCalendarPage();
+            } else if (page === 'settings') {
+                renderSettingsPageSummary();
+            } else {
+                renderDashboard();
+                renderWorkouts();
+                renderRecords();
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openQuickAddForActiveContext() {
+            if (activeAppPage === 'calendar' && calPageSelectedDate) {
+                openQuickAddForCalPage('meal');
+            } else {
+                openQuickAddModal('meal', true);
+            }
+        }
+
+        function openQuickAddForCalPage(tab = 'meal') {
+            const targetDate = calPageSelectedDate || getLocalTodayStr();
+            document.getElementById('dashboardDate').value = targetDate;
+            openQuickAddModal(tab, false);
+        }
+
+        function shiftCalPageMonth(delta) {
+            const d = new Date(calPageYear, calPageMonth + delta, 1);
+            calPageYear = d.getFullYear();
+            calPageMonth = d.getMonth();
+            renderCalendarPage();
+        }
+
+        function onCalPageYearMonthChange() {
+            calPageYear = Number(document.getElementById('calPageYearSelect').value);
+            calPageMonth = Number(document.getElementById('calPageMonthSelect').value);
+            renderCalendarPage();
+        }
+
+        function jumpCalPageToday() {
+            const today = getLocalTodayStr();
+            calPageSelectedDate = today;
+            const d = parseLocalDate(today);
+            calPageYear = d.getFullYear();
+            calPageMonth = d.getMonth();
+            renderCalendarPage();
+        }
+
+        function selectCalPageDate(dateStr, scrollToDetail = false) {
+            calPageSelectedDate = dateStr;
+            const d = parseLocalDate(dateStr);
+            calPageYear = d.getFullYear();
+            calPageMonth = d.getMonth();
+            renderCalendarPage();
+            if (scrollToDetail) {
+                const card = document.getElementById('calPageDetailCard');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function shiftCalPageSelectedDay(delta) {
+            const cur = calPageSelectedDate || getLocalTodayStr();
+            const next = addDaysStr(cur, delta);
+            selectCalPageDate(next, false);
+        }
+
+        function openSelectedCalDateInHome() {
+            const target = calPageSelectedDate || getLocalTodayStr();
+            document.getElementById('dashboardDate').value = target;
+            onDashboardDateChange(target);
+            switchAppPage('home');
+        }
+
+        async function calPageQuickAddWater(ml) {
+            const target = calPageSelectedDate || getLocalTodayStr();
+            const current = dailyStatusMap[target] || { water: 0, poop: 0 };
+            dailyStatusMap[target] = {
+                water: Math.max(0, (Number(current.water) || 0) + ml),
+                poop: Number(current.poop) || 0
+            };
+            renderCalendarPage();
+            renderDashboard();
+            renderDailyStatusBadges();
+            showToast(`${target} 喝水量 ${ml >= 0 ? '+' : ''}${ml}ml（目前 ${dailyStatusMap[target].water}ml）`, 'success', 1800);
+            try { await StorageDB.saveDailyStatus(target, dailyStatusMap[target]); } catch (e) { console.warn(e); }
+        }
+
+        async function calPageQuickAdjustPoop(delta) {
+            const target = calPageSelectedDate || getLocalTodayStr();
+            const current = dailyStatusMap[target] || { water: 0, poop: 0 };
+            dailyStatusMap[target] = {
+                water: Number(current.water) || 0,
+                poop: Math.max(0, (Number(current.poop) || 0) + delta)
+            };
+            renderCalendarPage();
+            renderDashboard();
+            renderDailyStatusBadges();
+            showToast(`${target} 排便次數：${dailyStatusMap[target].poop} 次`, 'info', 1500);
+            try { await StorageDB.saveDailyStatus(target, dailyStatusMap[target]); } catch (e) { console.warn(e); }
+        }
+
+        function renderCalendarPage() {
+            const yearSel = document.getElementById('calPageYearSelect');
+            const monthSel = document.getElementById('calPageMonthSelect');
+            const grid = document.getElementById('calPageGrid');
+            if (!yearSel || !monthSel || !grid) return;
+
+            const todayStr = getLocalTodayStr();
+            if (!calPageSelectedDate) calPageSelectedDate = todayStr;
+
+            const curYear = new Date().getFullYear();
+            const minYear = Math.min(curYear - 5, calPageYear - 2);
+            const maxYear = Math.max(curYear + 5, calPageYear + 2);
+            yearSel.innerHTML = '';
+            for (let y = minYear; y <= maxYear; y++) {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = `${y} 年`;
+                if (y === calPageYear) opt.selected = true;
+                yearSel.appendChild(opt);
+            }
+            monthSel.innerHTML = '';
+            for (let m = 0; m < 12; m++) {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = `${m + 1} 月`;
+                if (m === calPageMonth) opt.selected = true;
+                monthSel.appendChild(opt);
+            }
+
+            const monthPrefix = `${calPageYear}-${String(calPageMonth + 1).padStart(2, '0')}-`;
+            const mealCalByDate = {};
+            const mealCountByDate = {};
+            records.forEach(r => {
+                if (!r.rawDate) return;
+                mealCalByDate[r.rawDate] = (mealCalByDate[r.rawDate] || 0) + (Number(r.calories) || 0);
+                mealCountByDate[r.rawDate] = (mealCountByDate[r.rawDate] || 0) + 1;
+            });
+            const workoutCountByDate = {};
+            workouts.forEach(w => {
+                if (!w.rawDate) return;
+                workoutCountByDate[w.rawDate] = (workoutCountByDate[w.rawDate] || 0) + 1;
+            });
+
+            // Compute monthly stats
+            const goalWater = settings.goalWater || 2500;
+            const activeDatesSet = new Set();
+            let monthMealDays = 0;
+            let monthTotalMealCal = 0;
+            let monthWorkoutCount = 0;
+            let monthWaterMetDays = 0;
+
+            const daysInMonth = new Date(calPageYear, calPageMonth + 1, 0).getDate();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dStr = `${monthPrefix}${String(day).padStart(2, '0')}`;
+                const hasM = Boolean(mealCountByDate[dStr]);
+                const hasW = Boolean(workoutCountByDate[dStr]);
+                const st = dailyStatusMap[dStr];
+                if (hasM || hasW || st) activeDatesSet.add(dStr);
+                if (hasM) {
+                    monthMealDays++;
+                    monthTotalMealCal += mealCalByDate[dStr] || 0;
+                }
+                if (hasW) monthWorkoutCount += workoutCountByDate[dStr];
+                if (st && (Number(st.water) || 0) >= goalWater) monthWaterMetDays++;
+            }
+
+            const avgCal = monthMealDays > 0 ? Math.round(monthTotalMealCal / monthMealDays) : 0;
+            document.getElementById('calStatActiveDays').textContent = `${activeDatesSet.size} 天`;
+            document.getElementById('calStatAvgCal').textContent = `${avgCal.toLocaleString()} kcal`;
+            document.getElementById('calStatWorkoutCount').textContent = `${monthWorkoutCount} 次`;
+            document.getElementById('calStatWaterMetDays').textContent = `${monthWaterMetDays} 天`;
+
+            // Render Calendar Grid
+            const firstWeekday = new Date(calPageYear, calPageMonth, 1).getDay();
+            grid.innerHTML = '';
+
+            for (let i = 0; i < firstWeekday; i++) {
+                const blank = document.createElement('div');
+                blank.className = 'min-h-[54px] sm:min-h-[66px]';
+                grid.appendChild(blank);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${monthPrefix}${String(day).padStart(2, '0')}`;
+                const isSelected = dateStr === calPageSelectedDate;
+                const isToday = dateStr === todayStr;
+                const hasMeal = Boolean(mealCountByDate[dateStr]);
+                const hasWorkout = Boolean(workoutCountByDate[dateStr]);
+                const hasStatus = Boolean(dailyStatusMap[dateStr]);
+                const dayCal = Math.round(mealCalByDate[dateStr] || 0);
+                const wEval = hasWorkout ? evaluateDailyWorkoutGoal(dateStr) : null;
+                const workoutGoalHit = Boolean(wEval && wEval.hasAnyGoal && wEval.achieved);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => selectCalPageDate(dateStr, true);
+
+                let cls = 'min-h-[54px] sm:min-h-[66px] rounded-xl p-1 sm:p-1.5 flex flex-col items-center justify-between transition active:scale-95 border ';
+                if (isSelected) {
+                    cls += 'bg-emerald-600 text-white border-emerald-600 shadow-md';
+                } else if (isToday) {
+                    cls += 'bg-emerald-50 text-emerald-900 border-emerald-400 font-bold hover:bg-emerald-100';
+                } else if (hasMeal || hasWorkout || hasStatus) {
+                    cls += 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40';
+                } else {
+                    cls += 'bg-slate-50/60 text-slate-500 border-transparent hover:bg-slate-100';
+                }
+                btn.className = cls;
+
+                const calLabel = hasMeal
+                    ? `<span class="text-[9px] sm:text-[10px] font-semibold leading-none truncate max-w-full ${isSelected ? 'text-emerald-100' : 'text-emerald-700'}">${dayCal}</span>`
+                    : `<span class="text-[9px] leading-none opacity-0">-</span>`;
+
+                const dots = [];
+                if (hasMeal) dots.push(`<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-emerald-500'}"></span>`);
+                if (hasWorkout) dots.push(`<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-200' : 'bg-orange-500'}"></span>`);
+                if (hasStatus) dots.push(`<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-sky-200' : 'bg-sky-500'}"></span>`);
+
+                btn.innerHTML = `
+                    <div class="w-full flex items-center justify-between px-0.5">
+                        <span class="text-xs sm:text-sm font-bold leading-none">${day}</span>
+                        ${workoutGoalHit ? '<span class="text-[9px] leading-none" title="運動達標">⭐</span>' : ''}
+                    </div>
+                    ${calLabel}
+                    <div class="flex items-center justify-center gap-0.5 h-2">${dots.join('')}</div>
+                `;
+                grid.appendChild(btn);
+            }
+
+            renderCalendarPageDayDetail(calPageSelectedDate);
+        }
+
+        function renderCalendarPageDayDetail(dateStr) {
+            const titleEl = document.getElementById('calDetailDateTitle');
+            const subEl = document.getElementById('calDetailDateSub');
+            const summaryGrid = document.getElementById('calDetailSummaryGrid');
+            const mealsList = document.getElementById('calDetailMealsList');
+            const workoutsList = document.getElementById('calDetailWorkoutsList');
+            const mealBadge = document.getElementById('calDetailMealCountBadge');
+            const workoutBadge = document.getElementById('calDetailWorkoutCountBadge');
+            if (!titleEl || !summaryGrid || !mealsList || !workoutsList) return;
+
+            const isToday = dateStr === getLocalTodayStr();
+            titleEl.textContent = `${formatDateSlash(dateStr)}${isToday ? '（今天）' : ''}`;
+            subEl.textContent = `${getWeekdayZh(dateStr)} (${getWeekdayEn(dateStr)})`;
+
+            const dayMeals = records
+                .filter(r => r.rawDate === dateStr)
+                .sort((a, b) => (MEAL_ORDER[a.mealType] || 9) - (MEAL_ORDER[b.mealType] || 9) || (a.createdAt || 0) - (b.createdAt || 0));
+            const dayWorkouts = workouts
+                .filter(w => w.rawDate === dateStr)
+                .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            const st = dailyStatusMap[dateStr] || { water: 0, poop: 0 };
+
+            const totalCal = Math.round(dayMeals.reduce((s, r) => s + (Number(r.calories) || 0), 0));
+            const totalP = Math.round(dayMeals.reduce((s, r) => s + (Number(r.protein) || 0), 0) * 10) / 10;
+            const totalF = Math.round(dayMeals.reduce((s, r) => s + (Number(r.fat) || 0), 0) * 10) / 10;
+            const totalC = Math.round(dayMeals.reduce((s, r) => s + (Number(r.carbs) || 0), 0) * 10) / 10;
+            const wEval = evaluateDailyWorkoutGoal(dateStr);
+            const netCal = totalCal - wEval.totalBurn;
+            const waterQuickOpts = getWaterQuickOptions().slice(0, 2);
+
+            summaryGrid.innerHTML = `
+                <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-500">🔥 攝取熱量</div>
+                    <div class="text-lg font-bold text-slate-800">${totalCal.toLocaleString()} <span class="text-xs font-normal text-slate-500">kcal</span></div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">蛋 ${totalP}g · 脂 ${totalF}g · 碳 ${totalC}g</div>
+                </div>
+                <div class="bg-orange-50/70 border border-orange-200/70 rounded-xl p-3">
+                    <div class="text-[11px] text-orange-700 flex items-center justify-between">
+                        <span>🏃 運動消耗</span>
+                        ${wEval.achieved && wEval.hasAnyGoal ? '<span class="text-[10px] font-bold text-emerald-700">⭐達標</span>' : ''}
+                    </div>
+                    <div class="text-lg font-bold text-orange-700">${wEval.totalBurn.toLocaleString()} <span class="text-xs font-normal text-orange-600">kcal</span></div>
+                    <div class="text-[10px] text-slate-600 mt-0.5">淨熱量 ${netCal.toLocaleString()} · ${wEval.totalMin}分 · ${wEval.totalSteps.toLocaleString()}步</div>
+                </div>
+                <div class="bg-sky-50/70 border border-sky-200/70 rounded-xl p-3">
+                    <div class="text-[11px] text-sky-700">💧 喝水量</div>
+                    <div class="text-lg font-bold text-sky-700">${(Number(st.water) || 0).toLocaleString()} <span class="text-xs font-normal text-sky-600">ml</span></div>
+                    <div class="flex flex-wrap gap-1 mt-1">
+                        ${waterQuickOpts.map(ml => `<button type="button" onclick="calPageQuickAddWater(${ml})" class="text-[10px] bg-white hover:bg-sky-100 active:scale-95 text-sky-700 border border-sky-200 font-semibold px-1.5 py-0.5 rounded-md transition">+${ml}</button>`).join('')}
+                    </div>
+                </div>
+                <div class="bg-amber-50/70 border border-amber-200/70 rounded-xl p-3">
+                    <div class="text-[11px] text-amber-800">🚽 排便次數</div>
+                    <div class="flex items-center justify-between mt-0.5">
+                        <div class="text-lg font-bold text-amber-800">${Number(st.poop) || 0} <span class="text-xs font-normal text-amber-700">次</span></div>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="calPageQuickAdjustPoop(-1)" class="w-6 h-6 rounded-md bg-white border border-amber-200 text-amber-800 font-bold text-xs active:scale-95">−</button>
+                            <button type="button" onclick="calPageQuickAdjustPoop(1)" class="w-6 h-6 rounded-md bg-amber-500 text-white font-bold text-xs active:scale-95">＋</button>
+                        </div>
+                    </div>
+                    <div class="text-[10px] text-amber-700/80 mt-0.5">目標 ${settings.goalPoop || 1} 次</div>
+                </div>
+            `;
+
+            if (mealBadge) mealBadge.textContent = dayMeals.length;
+            if (dayMeals.length === 0) {
+                mealsList.innerHTML = `<div class="text-center text-xs text-slate-400 bg-slate-50 rounded-xl py-5 border border-dashed border-slate-200">這一天尚無餐點紀錄，點上方「🍽️ 記這天餐點」即可補記。</div>`;
+            } else {
+                mealsList.innerHTML = '';
+                dayMeals.forEach(rec => {
+                    const safeId = escapeHtml(sanitizeSafeId(rec.id));
+                    const safeImg = sanitizeSafeImageDataUrl(rec.imageSrc);
+                    const portionPct = Math.round((Number(rec.portionRatio) || 1) * 100);
+                    const isAnalyzing = analyzingIds.has(rec.id);
+
+                    const card = document.createElement('div');
+                    card.className = 'flex gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/50';
+                    const imgHtml = safeImg
+                        ? `<img src="${safeImg}" alt="${escapeHtml(rec.foodName)}" onclick="openLightbox('${safeId}')" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover flex-shrink-0 cursor-zoom-in border border-slate-200 bg-white">`
+                        : `<div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-2xl flex-shrink-0">🍽️</div>`;
+
+                    card.innerHTML = `
+                        ${imgHtml}
+                        <div class="flex-grow min-w-0 space-y-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <span class="inline-block text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded mr-1">${escapeHtml(rec.mealType || '餐點')}</span>
+                                    ${portionPct !== 100 ? `<span class="inline-block text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded mr-1">吃 ${portionPct}%</span>` : ''}
+                                    <span class="font-bold text-sm text-slate-800 break-words">${escapeHtml(rec.foodName || '未命名餐點')}</span>
+                                </div>
+                                <span class="font-bold text-sm text-emerald-700 whitespace-nowrap">${Math.round(Number(rec.calories) || 0)} kcal</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                                <span class="text-blue-600 font-medium">蛋白質 ${rec.protein || 0}g</span>
+                                <span class="text-amber-600 font-medium">脂肪 ${rec.fat || 0}g</span>
+                                <span class="text-emerald-600 font-medium">碳水 ${rec.carbs || 0}g</span>
+                            </div>
+                            ${rec.remark ? `<p class="text-[11px] text-slate-500 leading-snug">${escapeHtml(rec.remark)}</p>` : ''}
+                            <div class="flex items-center justify-end gap-2 pt-0.5">
+                                ${safeImg ? `<button type="button" onclick="analyzeRecordWithAI('${safeId}')" ${isAnalyzing ? 'disabled' : ''} class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 px-2 py-0.5 rounded-lg bg-indigo-50 transition">${isAnalyzing ? '⏳ AI 分析中...' : '✨ AI 重辨識'}</button>` : ''}
+                                <button type="button" onclick="deleteRecord('${safeId}')" class="text-[11px] font-medium text-red-500 hover:text-red-700 px-2 py-0.5 rounded-lg hover:bg-red-50 transition">🗑️ 刪除</button>
+                            </div>
+                        </div>
+                    `;
+                    mealsList.appendChild(card);
+                });
+            }
+
+            if (workoutBadge) workoutBadge.textContent = dayWorkouts.length;
+            if (dayWorkouts.length === 0) {
+                workoutsList.innerHTML = `<div class="text-center text-xs text-slate-400 bg-slate-50 rounded-xl py-4 border border-dashed border-slate-200">這一天尚無運動紀錄。</div>`;
+            } else {
+                workoutsList.innerHTML = '';
+                dayWorkouts.forEach(w => {
+                    const safeId = escapeHtml(sanitizeSafeId(w.id));
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-3 p-3 rounded-xl border border-orange-200/80 bg-orange-50/40';
+                    row.innerHTML = `
+                        <div class="min-w-0 space-y-0.5">
+                            <div class="font-bold text-sm text-slate-800 flex flex-wrap items-center gap-1.5">
+                                <span>${escapeHtml(w.exerciseType || '運動')}</span>
+                                <span class="text-[10px] font-semibold bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded">${escapeHtml(w.intensity || '中等')}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-2.5">
+                                ${w.durationMin ? `<span>⏱️ ${w.durationMin} 分鐘</span>` : ''}
+                                ${w.steps ? `<span>👟 ${Number(w.steps).toLocaleString()} 步</span>` : ''}
+                                ${w.distanceKm ? `<span>📍 ${w.distanceKm} km</span>` : ''}
+                            </div>
+                            ${w.remark ? `<div class="text-[11px] text-slate-500">${escapeHtml(w.remark)}</div>` : ''}
+                        </div>
+                        <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                            <span class="font-bold text-sm text-orange-700 whitespace-nowrap">−${Math.round(Number(w.caloriesBurned) || 0)} kcal</span>
+                            <button type="button" onclick="deleteWorkoutRecord('${safeId}')" class="text-[11px] text-red-500 hover:text-red-700 px-1.5 py-0.5 rounded hover:bg-red-50">🗑️ 刪除</button>
+                        </div>
+                    `;
+                    workoutsList.appendChild(row);
+                });
+            }
+        }
+
+        function renderSettingsPageSummary() {
+            const authRow = document.getElementById('settingsPageAuthRow');
+            const aiEl = document.getElementById('settingsSummaryAi');
+            const goalsEl = document.getElementById('settingsSummaryGoals');
+            const waterEl = document.getElementById('settingsSummaryWater');
+            const storageEl = document.getElementById('settingsSummaryStorage');
+            const pwaEl = document.getElementById('settingsSummaryPwa');
+
+            if (authRow) {
+                if (backendConfig.backendMode) {
+                    if (backendConfig.user) {
+                        const safePic = (backendConfig.user.picture || '').startsWith('https://')
+                            ? `<img src="${escapeHtml(backendConfig.user.picture)}" alt="avatar" referrerpolicy="no-referrer" class="w-10 h-10 rounded-full border border-emerald-200 object-cover flex-shrink-0">`
+                            : `<div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center flex-shrink-0">${escapeHtml((backendConfig.user.name || backendConfig.user.email || 'U').charAt(0).toUpperCase())}</div>`;
+                        authRow.innerHTML = `
+                            <div class="flex items-center gap-3 min-w-0">
+                                ${safePic}
+                                <div class="min-w-0">
+                                    <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(backendConfig.user.name || backendConfig.user.email)}</div>
+                                    <div class="text-xs text-emerald-700 truncate">🛡️ ${escapeHtml(backendConfig.user.email)}</div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="logoutGoogleAccount()" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-700 rounded-xl transition flex-shrink-0">登出</button>
+                        `;
+                    } else {
+                        authRow.innerHTML = `
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-slate-800">尚未登入 Google 帳號</div>
+                                <div class="text-xs text-slate-500">登入後即可使用 Vercel 安全後端 AI 辨識</div>
+                            </div>
+                            <button type="button" onclick="openGoogleLoginModal()" class="px-3.5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition flex-shrink-0">🔐 立即登入</button>
+                        `;
+                    }
+                } else {
+                    authRow.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800">本機單機模式</div>
+                            <div class="text-xs text-slate-500">所有紀錄僅存於目前裝置瀏覽器</div>
+                        </div>
+                    `;
+                }
+            }
+
+            if (aiEl) {
+                const modeLabel = useServerAiBackend() ? '🛡️ 雲端共用安全 AI' : '🔑 個人 Gemini API Key';
+                const modelLabel = settings.model === 'auto'
+                    ? (settings.resolvedAutoModel ? `自動 (${settings.resolvedAutoModel})` : '自動挑選模型')
+                    : settings.model;
+                aiEl.textContent = `${modeLabel} · ${modelLabel}`;
+            }
+            if (goalsEl) {
+                goalsEl.textContent = `熱量 ${settings.goalCalories || 2000} kcal · 喝水 ${settings.goalWater || 2500} ml · 運動 ${settings.goalBurnCalories ?? 300} kcal`;
+            }
+            if (waterEl) {
+                waterEl.textContent = getWaterQuickOptions().map(v => `+${v} ml`).join(' / ');
+            }
+            if (storageEl) {
+                const statusDays = Object.keys(dailyStatusMap).length;
+                storageEl.textContent = `目前共 ${records.length} 筆餐點 · ${workouts.length} 筆運動 · ${statusDays} 天狀態`;
+            }
+            if (pwaEl) {
+                pwaEl.textContent = isRunningAsStandalonePwa()
+                    ? '✅ 目前已以獨立 App 模式執行中'
+                    : '點擊查看 iOS / Android 一鍵安裝到桌面步驟';
+            }
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
@@ -5511,6 +6435,10 @@
 
             // Detect Vercel backend mode & restore Google login session
             await initBackendAuth();
+
+            // Initialize PWA install prompt, Service Worker & Home Screen shortcuts
+            initPwaFeatures();
+            renderSettingsPageSummary();
         });
     </script>
 </body>

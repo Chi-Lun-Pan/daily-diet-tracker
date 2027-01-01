@@ -1,0 +1,58 @@
+{
+  "name": "每日飲食記錄與狀態產生器",
+  "short_name": "飲食紀錄",
+  "description": "AI 照片熱量辨識、運動消耗追蹤、喝水排便與原生 Excel 嵌圖報表",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "lang": "zh-TW",
+  "categories": ["health", "fitness", "lifestyle", "food"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "拍照記錄餐點",
+      "short_name": "新增餐點",
+      "description": "快速開啟餐點拍照與 AI 熱量辨識",
+      "url": "/?quickAdd=meal",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "記錄運動消耗",
+      "short_name": "新增運動",
+      "description": "快速新增今日運動與消耗熱量",
+      "url": "/?quickAdd=workout",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "記錄喝水與排便",
+      "short_name": "喝水排便",
+      "description": "快速累加喝水量與排便次數",
+      "url": "/?quickAdd=status",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
