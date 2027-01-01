@@ -1,7 +1,7 @@
 {
   "name": "每日飲食記錄與狀態產生器",
   "short_name": "飲食紀錄",
-  "description": "AI 照片熱量辨識、運動消耗追蹤、喝水排便與原生 Excel 嵌圖報表",
+  "description": "AI 照片熱量辨識、運動消耗追蹤、喝水與每日狀態及原生 Excel 嵌圖報表",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -48,9 +48,9 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "記錄喝水與排便",
-      "short_name": "喝水排便",
-      "description": "快速累加喝水量與排便次數",
+      "name": "記錄喝水與 ✨",
+      "short_name": "喝水・✨",
+      "description": "快速累加喝水量與 ✨ 狀態次數",
       "url": "/?quickAdd=status",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
