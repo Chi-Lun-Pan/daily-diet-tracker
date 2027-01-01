@@ -519,56 +519,7 @@
                         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>喝水／排便</span>
                         <span class="flex items-center gap-1"><span>⭐</span>運動達標</span>
                     </div>
-                    <span class="text-slate-400">點擊日期查看當日明細</span>
-                </div>
-            </section>
-
-            <!-- Selected Day Full Detail Panel -->
-            <section id="calPageDetailCard" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                    <div class="flex items-center gap-2">
-                        <button type="button" onclick="shiftCalPageSelectedDay(-1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold flex items-center justify-center transition" title="前一天">◀</button>
-                        <div>
-                            <h3 id="calDetailDateTitle" class="text-base sm:text-lg font-bold text-slate-800">----/--/--</h3>
-                            <span id="calDetailDateSub" class="text-xs text-slate-500">週-</span>
-                        </div>
-                        <button type="button" onclick="shiftCalPageSelectedDay(1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold flex items-center justify-center transition" title="後一天">▶</button>
-                    </div>
-                    <button type="button" onclick="openSelectedCalDateInHome()" class="text-xs font-semibold bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 px-3 py-1.5 rounded-xl transition">
-                        於主頁編輯 ↗
-                    </button>
-                </div>
-
-                <!-- Quick Add Buttons for this exact Date -->
-                <div class="grid grid-cols-3 gap-2">
-                    <button type="button" onclick="openQuickAddForCalPage('meal')" class="py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:scale-95 border border-emerald-200 text-emerald-800 text-xs font-bold transition flex items-center justify-center gap-1">
-                        <span>🍽️</span><span>記這天餐點</span>
-                    </button>
-                    <button type="button" onclick="openQuickAddForCalPage('workout')" class="py-2.5 px-2 rounded-xl bg-orange-50 hover:bg-orange-100 active:scale-95 border border-orange-200 text-orange-800 text-xs font-bold transition flex items-center justify-center gap-1">
-                        <span>🏃</span><span>記這天運動</span>
-                    </button>
-                    <button type="button" onclick="openQuickAddForCalPage('status')" class="py-2.5 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 border border-sky-200 text-sky-800 text-xs font-bold transition flex items-center justify-center gap-1">
-                        <span>💧</span><span>記喝水排便</span>
-                    </button>
-                </div>
-
-                <!-- Selected Day Summary Stats -->
-                <div id="calDetailSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
-
-                <!-- Selected Day Meals -->
-                <div class="space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🍽️ 當日餐點紀錄 <span id="calDetailMealCountBadge" class="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">0</span></h4>
-                    </div>
-                    <div id="calDetailMealsList" class="space-y-2.5"></div>
-                </div>
-
-                <!-- Selected Day Workouts -->
-                <div class="space-y-2.5 pt-2 border-t border-slate-100">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🏃 當日運動紀錄 <span id="calDetailWorkoutCountBadge" class="text-xs font-semibold bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full">0</span></h4>
-                    </div>
-                    <div id="calDetailWorkoutsList" class="space-y-2"></div>
+                    <span class="text-slate-400">點擊任意日期開啟當日明細視窗</span>
                 </div>
             </section>
         </div>
@@ -714,7 +665,7 @@
     </nav>
 
     <!-- Modal 0: Quick-Add Drawer / Modal (Meal, Workout, Daily Status) -->
-    <div id="quickAddModal" onclick="if(event.target===this) closeQuickAddModal()" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+    <div id="quickAddModal" onclick="if(event.target===this) closeQuickAddModal()" class="hidden fixed inset-0 z-[55] bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
         <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 max-h-[92dvh] flex flex-col">
             <!-- Mobile Sheet Drag Handle -->
             <div class="sm:hidden bg-gradient-to-r from-emerald-600 to-teal-700 pt-2 pb-0.5 flex justify-center flex-shrink-0">
@@ -1418,8 +1369,72 @@
         </div>
     </div>
 
+    <!-- Modal 7: Calendar Selected Day Detail Popup Sub-Window -->
+    <div id="calDayDetailModal" onclick="if(event.target===this) closeCalDayDetailModal()" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+        <div id="calPageDetailCard" class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 max-h-[90dvh] flex flex-col">
+            <!-- Mobile Sheet Drag Handle -->
+            <div class="sm:hidden bg-gradient-to-r from-emerald-600 to-teal-700 pt-2 pb-0.5 flex justify-center flex-shrink-0">
+                <div class="w-10 h-1 rounded-full bg-white/40"></div>
+            </div>
+            <!-- Modal Header with Prev / Next Day Navigation -->
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 flex-shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <button type="button" onclick="shiftCalPageSelectedDay(-1)" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-bold flex items-center justify-center transition flex-shrink-0" title="前一天">◀</button>
+                    <div class="min-w-0">
+                        <h3 id="calDetailDateTitle" class="text-base sm:text-lg font-bold leading-tight truncate">----/--/--</h3>
+                        <span id="calDetailDateSub" class="text-[11px] text-emerald-100">週-</span>
+                    </div>
+                    <button type="button" onclick="shiftCalPageSelectedDay(1)" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-bold flex items-center justify-center transition flex-shrink-0" title="後一天">▶</button>
+                </div>
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <button type="button" onclick="openSelectedCalDateInHome()" class="text-xs font-semibold bg-white/15 hover:bg-white/25 active:scale-95 text-white px-2.5 py-1.5 rounded-xl transition whitespace-nowrap">
+                        主頁編輯 ↗
+                    </button>
+                    <button type="button" onclick="closeCalDayDetailModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xl leading-none flex items-center justify-center transition" aria-label="關閉">&times;</button>
+                </div>
+            </div>
+
+            <!-- Sticky Quick Add Action Bar -->
+            <div class="px-4 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex-shrink-0">
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="openQuickAddForCalPage('meal')" class="py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:scale-95 border border-emerald-200 text-emerald-800 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <span>🍽️</span><span>記這天餐點</span>
+                    </button>
+                    <button type="button" onclick="openQuickAddForCalPage('workout')" class="py-2 px-2 rounded-xl bg-orange-50 hover:bg-orange-100 active:scale-95 border border-orange-200 text-orange-800 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <span>🏃</span><span>記這天運動</span>
+                    </button>
+                    <button type="button" onclick="openQuickAddForCalPage('status')" class="py-2 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 border border-sky-200 text-sky-800 text-xs font-bold transition flex items-center justify-center gap-1">
+                        <span>💧</span><span>記喝水排便</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollable Day Details Body -->
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-grow">
+                <!-- Selected Day Summary Stats -->
+                <div id="calDetailSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+                <!-- Selected Day Meals -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🍽️ 當日餐點紀錄 <span id="calDetailMealCountBadge" class="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">0</span></h4>
+                    </div>
+                    <div id="calDetailMealsList" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Selected Day Workouts -->
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🏃 當日運動紀錄 <span id="calDetailWorkoutCountBadge" class="text-xs font-semibold bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full">0</span></h4>
+                    </div>
+                    <div id="calDetailWorkoutsList" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom In-App Confirm Modal (Works in all mobile browsers & LINE webview) -->
-    <div id="confirmDialogModal" onclick="if(event.target===this) resolveConfirmDialog(false)" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="confirmDialogModal" onclick="if(event.target===this) resolveConfirmDialog(false)" class="hidden fixed inset-0 z-[65] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
             <div class="p-5 space-y-2">
                 <h3 id="confirmDialogTitle" class="font-bold text-base text-slate-800">確認操作</h3>
@@ -1433,7 +1448,7 @@
     </div>
 
     <!-- Image Lightbox Modal -->
-    <div id="lightboxModal" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-zoom-out">
+    <div id="lightboxModal" onclick="closeLightbox()" class="hidden fixed inset-0 z-[65] bg-black/80 flex items-center justify-center p-4 cursor-zoom-out">
         <div class="relative max-w-3xl max-h-[90vh]" onclick="event.stopPropagation()">
             <img id="lightboxImg" src="" alt="餐點照片放大預覽" class="max-w-full max-h-[82vh] rounded-xl shadow-2xl object-contain bg-black">
             <div id="lightboxCaption" class="text-white text-sm text-center mt-2.5 font-medium"></div>
@@ -5812,6 +5827,7 @@
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     resolveConfirmDialog(false);
+                    closeCalDayDetailModal();
                     closePwaInstallModal();
                     closeGoogleLoginModal();
                     closeWaterPresetsModal();
@@ -6103,25 +6119,35 @@
             renderCalendarPage();
         }
 
-        function selectCalPageDate(dateStr, scrollToDetail = false) {
+        function openCalDayDetailModal() {
+            const modal = document.getElementById('calDayDetailModal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeCalDayDetailModal() {
+            const modal = document.getElementById('calDayDetailModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function selectCalPageDate(dateStr, openModal = false) {
             calPageSelectedDate = dateStr;
             const d = parseLocalDate(dateStr);
             calPageYear = d.getFullYear();
             calPageMonth = d.getMonth();
             renderCalendarPage();
-            if (scrollToDetail) {
-                const card = document.getElementById('calPageDetailCard');
-                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            if (openModal) {
+                openCalDayDetailModal();
             }
         }
 
         function shiftCalPageSelectedDay(delta) {
             const cur = calPageSelectedDate || getLocalTodayStr();
             const next = addDaysStr(cur, delta);
-            selectCalPageDate(next, false);
+            selectCalPageDate(next, true);
         }
 
         function openSelectedCalDateInHome() {
+            closeCalDayDetailModal();
             const target = calPageSelectedDate || getLocalTodayStr();
             document.getElementById('dashboardDate').value = target;
             onDashboardDateChange(target);
