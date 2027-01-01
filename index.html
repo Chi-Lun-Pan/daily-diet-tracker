@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="referrer" content="strict-origin">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://accounts.google.com https://generativelanguage.googleapis.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none';">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="飲食紀錄">
@@ -15,6 +15,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- ExcelJS CDN (Native .xlsx with embedded images) -->
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <!-- Google Identity Services (for Vercel Backend Secure Login) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -69,6 +71,7 @@
                     </p>
                 </div>
                 <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                    <div id="authHeaderSlot" class="hidden col-span-2 sm:col-span-1 flex items-center justify-center sm:justify-start"></div>
                     <button onclick="openAiSettingsModal()" id="aiSettingsBtn" class="bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2.5 sm:py-2 rounded-xl transition flex items-center justify-center gap-2">
                         <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>
                         <span>✨ AI 設定</span>
@@ -750,23 +753,38 @@
                 <button onclick="closeAiSettingsModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
             </div>
             <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-600">Google AI Studio API 連線設定</span>
-                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs text-emerald-600 hover:underline">前往 Google AI Studio 取得 Key ↗</a>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Gemini API Key</label>
-                    <div class="flex gap-2">
-                        <input type="password" id="settingApiKey" placeholder="AIzaSy..." class="flex-grow px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <button type="button" onclick="toggleApiKeyVisibility()" class="px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700">顯示</button>
+                <!-- Cloud Backend Mode Status Panel (shown automatically when deployed on Vercel) -->
+                <div id="backendAiStatusPanel" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">🛡️ 雲端安全後端模式已啟用</span>
+                        <span id="backendServerKeyBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">檢查中...</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-1">🔒 API Key 僅儲存在你本機瀏覽器的 localStorage，直接連線至 Google 官方 API，不會傳送給任何其他伺服器。</p>
+                    <p class="text-xs text-emerald-900/80 leading-relaxed">
+                        Gemini API Key 安全存放於 <strong>Vercel 伺服器環境變數</strong>，全程不經由瀏覽器傳輸，只有白名單內的 Google 帳號登入後才能呼叫 AI。
+                    </p>
+                    <div id="backendAuthStatusRow" class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-emerald-200/70 text-xs"></div>
+                </div>
+
+                <!-- Local BYOK Mode Fields (hidden automatically on Vercel backend mode) -->
+                <div id="localApiKeyFields" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-600">Google AI Studio API 連線設定</span>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs text-emerald-600 hover:underline">前往 Google AI Studio 取得 Key ↗</a>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Gemini API Key</label>
+                        <div class="flex gap-2">
+                            <input type="password" id="settingApiKey" placeholder="AIzaSy..." class="flex-grow px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <button type="button" onclick="toggleApiKeyVisibility()" class="px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700">顯示</button>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">🔒 API Key 僅儲存在你本機瀏覽器的 localStorage，直接連線至 Google 官方 API，不會傳送給任何其他伺服器。</p>
+                    </div>
                 </div>
                 <div>
                     <div class="flex items-center justify-between mb-1">
                         <label class="block text-xs font-medium text-slate-600">辨識模型選擇</label>
                         <button type="button" onclick="fetchAvailableGeminiModels()" id="fetchModelsBtn" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline">
-                            🔄 讀取此 Key 可用模型
+                            🔄 讀取可用模型
                         </button>
                     </div>
                     <select id="settingModel" onchange="onSettingModelChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
@@ -782,11 +800,11 @@
                             <option value="gemini-2.5-flash">gemini-2.5-flash（快速且準確）</option>
                             <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（輕量省額度）</option>
                         </optgroup>
-                        <optgroup id="fetchedModelsGroup" label="此 API Key 實測可用模型" class="hidden"></optgroup>
+                        <optgroup id="fetchedModelsGroup" label="實測可用模型" class="hidden"></optgroup>
                         <option value="__custom__">✏️ 自訂模型 ID...</option>
                     </select>
                     <p id="autoModelStatusHint" class="text-[11px] text-emerald-700 mt-1.5 bg-emerald-50 border border-emerald-200/70 rounded-lg px-2.5 py-1.5">
-                        🤖 自動模式：系統將依你的 API Key 自動挑選最穩定可用的模型，遇額度限制時會自動切換備援。
+                        🤖 自動模式：系統將自動挑選最穩定可用的模型，遇額度限制時會自動切換備援。
                     </p>
                     <input type="text" id="settingCustomModel" placeholder="輸入完整模型 ID，例如：gemini-4-neon" class="hidden mt-2 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                 </div>
@@ -794,7 +812,7 @@
                     <input type="checkbox" id="settingAutoAnalyze" class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500">
                     <span>上傳餐點照片後自動呼叫 AI 估算熱量與營養素</span>
                 </label>
-                <label class="flex items-start gap-2 text-xs text-slate-700 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2.5 cursor-pointer select-none">
+                <label id="localSessionOnlyWrap" class="flex items-start gap-2 text-xs text-slate-700 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2.5 cursor-pointer select-none">
                     <input type="checkbox" id="settingApiKeySessionOnly" class="w-4 h-4 mt-0.5 text-amber-600 rounded border-slate-300 focus:ring-amber-500">
                     <span>
                         <strong>🔒 僅本次分頁有效（高安全模式）</strong>：API Key 只存在記憶體／sessionStorage，關閉分頁即自動清除，不寫入硬碟（適合共用或公司電腦）。
@@ -805,13 +823,13 @@
                         <button type="button" onclick="testGeminiConnection()" id="testConnBtn" class="px-3.5 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg transition">
                             🔌 測試 API 連線
                         </button>
-                        <button type="button" onclick="clearSavedApiKey()" class="px-3 py-1.5 text-xs font-medium bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg transition">
+                        <button type="button" id="clearApiKeyBtn" onclick="clearSavedApiKey()" class="px-3 py-1.5 text-xs font-medium bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg transition">
                             🗑️ 清除 Key
                         </button>
                     </div>
                     <span id="testConnResult" class="text-xs text-slate-500"></span>
                 </div>
-                <p class="text-[11px] text-slate-400 leading-relaxed">
+                <p id="localSecurityTip" class="text-[11px] text-slate-400 leading-relaxed">
                     🛡️ 安全建議：建議至 Google Cloud Console 為此 API Key 設定 <strong>HTTP Referrer 網域限制</strong>（僅允許你的網址）與每月預算上限，防止 Key 外洩被盜刷。
                 </p>
             </div>
@@ -1015,6 +1033,30 @@
         </div>
     </div>
 
+    <!-- Modal 5: Google Sign-In Authentication Modal (Vercel Backend Mode) -->
+    <div id="googleLoginModal" onclick="if(event.target===this) closeGoogleLoginModal()" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2">🔐 Google 帳號驗證登入</h3>
+                <button type="button" onclick="closeGoogleLoginModal()" class="text-emerald-100 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    請使用已授權白名單內的 Google 帳號登入，即可透過 <strong>Vercel 安全後端</strong>使用 Gemini AI 照片辨識與運動熱量估算（API Key 全程存放於伺服器，絕不暴露在瀏覽器）。
+                </p>
+                <div id="googleSignInBtnContainer" class="flex justify-center py-2 min-h-[48px]"></div>
+                <div id="googleLoginSetupNotice" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-800 space-y-1.5 leading-relaxed"></div>
+                <div id="googleLoginErrorMsg" class="hidden rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700 font-medium"></div>
+                <p class="text-[11px] text-slate-400 text-center">
+                    💾 你的所有飲食、運動與照片紀錄依然儲存在本機瀏覽器 IndexedDB，不會上傳留存於第三方資料庫。
+                </p>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 flex justify-end border-t border-slate-200">
+                <button type="button" onclick="closeGoogleLoginModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg transition">關閉</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom In-App Confirm Modal (Works in all mobile browsers & LINE webview) -->
     <div id="confirmDialogModal" onclick="if(event.target===this) resolveConfirmDialog(false)" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
@@ -1086,6 +1128,16 @@
         let replacePhotoTargetId = null;
         let stagedPhotos = [];
         let confirmDialogResolver = null;
+        let backendConfig = {
+            backendMode: false,
+            googleClientId: '',
+            hasServerKey: false,
+            hasSessionSecret: false,
+            hasAllowedEmails: false,
+            user: null,
+            checked: false
+        };
+        let gisInitializedClientId = '';
 
         function showConfirmDialog(message, title = '確認刪除', okLabel = '確定刪除', isDanger = true) {
             return new Promise((resolve) => {
@@ -1688,17 +1740,332 @@
             try { await StorageDB.saveDailyStatus(date, dailyStatusMap[date]); } catch (e) { console.warn(e); }
         }
 
+        // ============================================================
+        // 5b. Vercel Backend & Google Sign-In Authentication
+        // ============================================================
+        function isAiReady() {
+            if (backendConfig.backendMode) {
+                return Boolean(backendConfig.user && backendConfig.hasServerKey);
+            }
+            return Boolean(settings.apiKey && settings.apiKey.trim().length > 10);
+        }
+
+        function ensureAiAccess(silent = false) {
+            if (backendConfig.backendMode) {
+                if (!backendConfig.user) {
+                    if (!silent) {
+                        showToast('請先使用 Google 帳號登入，才能使用雲端安全 AI 辨識', 'warning');
+                        openGoogleLoginModal();
+                    }
+                    return false;
+                }
+                if (!backendConfig.hasServerKey) {
+                    if (!silent) {
+                        showToast('Vercel 伺服器尚未設定 GEMINI_API_KEY 環境變數', 'warning', 4500);
+                        openAiSettingsModal();
+                    }
+                    return false;
+                }
+                return true;
+            }
+            if (!settings.apiKey || !settings.apiKey.trim()) {
+                if (!silent) {
+                    showToast('請先設定 Gemini API Key 才能使用 AI 功能', 'warning');
+                    openAiSettingsModal();
+                }
+                return false;
+            }
+            return true;
+        }
+
+        async function initBackendAuth() {
+            if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+                backendConfig.checked = true;
+                return;
+            }
+            try {
+                const resp = await fetch('/api/config', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!resp.ok) {
+                    backendConfig.checked = true;
+                    return;
+                }
+                const data = await resp.json().catch(() => null);
+                if (data && data.backendMode === true) {
+                    backendConfig = {
+                        backendMode: true,
+                        googleClientId: String(data.googleClientId || ''),
+                        hasServerKey: Boolean(data.hasServerKey),
+                        hasSessionSecret: Boolean(data.hasSessionSecret),
+                        hasAllowedEmails: Boolean(data.hasAllowedEmails),
+                        user: data.user || null,
+                        checked: true
+                    };
+                    renderAuthHeaderSlot();
+                    updateSettingsUI();
+                    updateBackendFooterNote();
+                } else {
+                    backendConfig.checked = true;
+                }
+            } catch {
+                backendConfig.checked = true;
+            }
+        }
+
+        function updateBackendFooterNote() {
+            const statusText = document.getElementById('storageStatusText');
+            if (!statusText || !backendConfig.backendMode) return;
+            const base = StorageDB.useFallback
+                ? '💾 本機儲存就緒 (localStorage)'
+                : '💾 本機儲存就緒 (IndexedDB)';
+            statusText.textContent = `${base} · 🛡️ Vercel 後端安全模式`;
+        }
+
+        function renderAuthHeaderSlot() {
+            const slot = document.getElementById('authHeaderSlot');
+            if (!slot) return;
+            if (!backendConfig.backendMode) {
+                slot.classList.add('hidden');
+                slot.innerHTML = '';
+                return;
+            }
+            slot.classList.remove('hidden');
+
+            if (backendConfig.user) {
+                const safePic = (backendConfig.user.picture || '').startsWith('https://')
+                    ? `<img src="${escapeHtml(backendConfig.user.picture)}" alt="avatar" referrerpolicy="no-referrer" class="w-6 h-6 rounded-full border border-white/40 object-cover flex-shrink-0">`
+                    : `<span class="w-6 h-6 rounded-full bg-white/25 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">${escapeHtml((backendConfig.user.name || backendConfig.user.email || 'U').charAt(0).toUpperCase())}</span>`;
+                const displayName = backendConfig.user.name || backendConfig.user.email;
+                slot.innerHTML = `
+                    <div class="w-full sm:w-auto bg-white/15 backdrop-blur-sm border border-white/25 text-white text-xs font-medium px-2.5 py-1.5 rounded-xl flex items-center justify-between sm:justify-start gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            ${safePic}
+                            <span class="truncate max-w-[130px]" title="${escapeHtml(backendConfig.user.email)}">${escapeHtml(displayName)}</span>
+                        </div>
+                        <button type="button" onclick="logoutGoogleAccount()" class="bg-white/15 hover:bg-white/30 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition flex-shrink-0">登出</button>
+                    </div>
+                `;
+            } else {
+                slot.innerHTML = `
+                    <button type="button" onclick="openGoogleLoginModal()" class="w-full sm:w-auto bg-amber-300 hover:bg-amber-200 text-slate-900 text-sm font-bold px-3.5 py-2.5 sm:py-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                        <span>🔐</span>
+                        <span>Google 登入</span>
+                    </button>
+                `;
+            }
+        }
+
+        function openGoogleLoginModal() {
+            const modal = document.getElementById('googleLoginModal');
+            const errEl = document.getElementById('googleLoginErrorMsg');
+            const noticeEl = document.getElementById('googleLoginSetupNotice');
+            const btnWrap = document.getElementById('googleSignInBtnContainer');
+            if (!modal) return;
+
+            errEl.classList.add('hidden');
+            errEl.textContent = '';
+            noticeEl.classList.add('hidden');
+            noticeEl.innerHTML = '';
+            btnWrap.innerHTML = '';
+            modal.classList.remove('hidden');
+
+            if (!backendConfig.googleClientId) {
+                noticeEl.classList.remove('hidden');
+                noticeEl.innerHTML = `
+                    <div class="font-bold">⚠️ 尚未設定 GOOGLE_CLIENT_ID 環境變數</div>
+                    <div>請至 <strong>Vercel Dashboard → Settings → Environment Variables</strong> 新增 <code>GOOGLE_CLIENT_ID</code> 與 <code>GEMINI_API_KEY</code>，並在重新部署後即可啟用 Google 一鍵登入。</div>
+                `;
+                return;
+            }
+
+            renderGoogleSignInButtonWithRetry(0);
+        }
+
+        function renderGoogleSignInButtonWithRetry(attempt) {
+            const btnWrap = document.getElementById('googleSignInBtnContainer');
+            const noticeEl = document.getElementById('googleLoginSetupNotice');
+            if (!btnWrap) return;
+
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+                if (gisInitializedClientId !== backendConfig.googleClientId) {
+                    window.google.accounts.id.initialize({
+                        client_id: backendConfig.googleClientId,
+                        callback: handleGoogleCredentialResponse,
+                        auto_select: false,
+                        cancel_on_tap_outside: true
+                    });
+                    gisInitializedClientId = backendConfig.googleClientId;
+                }
+                btnWrap.innerHTML = '';
+                window.google.accounts.id.renderButton(btnWrap, {
+                    theme: 'outline',
+                    size: 'large',
+                    type: 'standard',
+                    shape: 'pill',
+                    text: 'signin_with',
+                    logo_alignment: 'left',
+                    width: 280
+                });
+                return;
+            }
+
+            if (attempt < 15) {
+                btnWrap.innerHTML = '<span class="text-xs text-slate-400">正在載入 Google 登入元件...</span>';
+                setTimeout(() => renderGoogleSignInButtonWithRetry(attempt + 1), 250);
+            } else {
+                btnWrap.innerHTML = '';
+                noticeEl.classList.remove('hidden');
+                noticeEl.textContent = '無法載入 Google 登入腳本，請確認網路連線或瀏覽器未封鎖 accounts.google.com。';
+            }
+        }
+
+        function closeGoogleLoginModal() {
+            const modal = document.getElementById('googleLoginModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function handleGoogleCredentialResponse(response) {
+            const errEl = document.getElementById('googleLoginErrorMsg');
+            const credential = response && response.credential;
+            if (!credential) {
+                if (errEl) {
+                    errEl.textContent = '未取得 Google 登入憑證，請再試一次';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            try {
+                const resp = await fetch('/api/auth/google', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ credential })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok || !data.ok) {
+                    throw new Error(data.error || `登入驗證失敗 (HTTP ${resp.status})`);
+                }
+                backendConfig.user = data.user;
+                closeGoogleLoginModal();
+                renderAuthHeaderSlot();
+                updateSettingsUI();
+                updateBackendAiModalPanel();
+                showToast(`歡迎回來，${data.user.name || data.user.email}！已啟用安全 AI 連線`, 'success');
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = `❌ ${err.message}`;
+                    errEl.classList.remove('hidden');
+                }
+                showToast(`登入失敗：${err.message}`, 'error', 4500);
+            }
+        }
+
+        async function logoutGoogleAccount() {
+            try {
+                await fetch('/api/auth/logout', {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+            } catch {}
+            backendConfig.user = null;
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+                try { window.google.accounts.id.disableAutoSelect(); } catch {}
+            }
+            renderAuthHeaderSlot();
+            updateSettingsUI();
+            updateBackendAiModalPanel();
+            showToast('已登出 Google 帳號', 'info');
+        }
+
+        function updateBackendAiModalPanel() {
+            const panel = document.getElementById('backendAiStatusPanel');
+            const localFields = document.getElementById('localApiKeyFields');
+            const localSess = document.getElementById('localSessionOnlyWrap');
+            const clearBtn = document.getElementById('clearApiKeyBtn');
+            const localTip = document.getElementById('localSecurityTip');
+            const keyBadge = document.getElementById('backendServerKeyBadge');
+            const authRow = document.getElementById('backendAuthStatusRow');
+            const fetchBtn = document.getElementById('fetchModelsBtn');
+            const testBtn = document.getElementById('testConnBtn');
+
+            if (!panel) return;
+            const isBackend = backendConfig.backendMode;
+
+            panel.classList.toggle('hidden', !isBackend);
+            if (localFields) localFields.classList.toggle('hidden', isBackend);
+            if (localSess) localSess.classList.toggle('hidden', isBackend);
+            if (clearBtn) clearBtn.classList.toggle('hidden', isBackend);
+            if (localTip) localTip.classList.toggle('hidden', isBackend);
+            if (fetchBtn) fetchBtn.textContent = isBackend ? '🔄 讀取伺服器可用模型' : '🔄 讀取此 Key 可用模型';
+            if (testBtn) testBtn.textContent = isBackend ? '🔌 測試後端 AI 連線' : '🔌 測試 API 連線';
+
+            if (!isBackend) return;
+
+            if (keyBadge) {
+                if (backendConfig.hasServerKey) {
+                    keyBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white';
+                    keyBadge.textContent = '✅ 伺服器 Key 已就緒';
+                } else {
+                    keyBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                    keyBadge.textContent = '⚠️ 未設定 GEMINI_API_KEY';
+                }
+            }
+
+            if (authRow) {
+                if (backendConfig.user) {
+                    authRow.innerHTML = `
+                        <span class="text-emerald-800 font-medium">✅ 已登入：<strong>${escapeHtml(backendConfig.user.email)}</strong></span>
+                        <button type="button" onclick="logoutGoogleAccount()" class="text-slate-600 hover:text-red-600 underline font-medium">登出</button>
+                    `;
+                } else {
+                    authRow.innerHTML = `
+                        <span class="text-amber-700 font-medium">⚠️ 尚未登入 Google 帳號</span>
+                        <button type="button" onclick="closeAiSettingsModal(); openGoogleLoginModal();" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1 rounded-lg transition">🔐 立即登入</button>
+                    `;
+                }
+            }
+        }
+
         function updateSettingsUI() {
             const dot = document.getElementById('aiStatusDot');
             const toggle = document.getElementById('autoAnalyzeToggle');
             const hint = document.getElementById('aiKeyHint');
 
-            const hasKey = Boolean(settings.apiKey && settings.apiKey.trim().length > 10);
-            dot.className = `w-2.5 h-2.5 rounded-full inline-block ${hasKey ? 'bg-lime-300' : 'bg-amber-300'}`;
-            dot.title = hasKey ? 'Gemini API Key 已設定' : '尚未設定 Gemini API Key';
+            const ready = isAiReady();
+            dot.className = `w-2.5 h-2.5 rounded-full inline-block ${ready ? 'bg-lime-300' : 'bg-amber-300'}`;
+            if (backendConfig.backendMode) {
+                if (ready) {
+                    dot.title = `雲端安全 AI 已就緒（${backendConfig.user.email}）`;
+                } else if (!backendConfig.user) {
+                    dot.title = '請先使用 Google 登入';
+                } else {
+                    dot.title = 'Vercel 伺服器尚未設定 GEMINI_API_KEY';
+                }
+            } else {
+                dot.title = ready ? 'Gemini API Key 已設定' : '尚未設定 Gemini API Key';
+            }
 
             toggle.checked = Boolean(settings.autoAnalyze);
-            hint.classList.toggle('hidden', hasKey);
+            if (hint) {
+                if (ready) {
+                    hint.classList.add('hidden');
+                } else {
+                    hint.classList.remove('hidden');
+                    if (backendConfig.backendMode) {
+                        if (!backendConfig.user) {
+                            hint.innerHTML = '尚未登入 Google，<button type="button" onclick="openGoogleLoginModal()" class="underline font-semibold hover:text-amber-700">點此登入</button>';
+                        } else {
+                            hint.innerHTML = '伺服器未設定 Key，<button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">查看狀態</button>';
+                        }
+                    } else {
+                        hint.innerHTML = '尚未設定 Key，<button type="button" onclick="openAiSettingsModal()" class="underline font-semibold hover:text-amber-700">點此設定</button>';
+                    }
+                }
+            }
         }
 
         function saveSettingsFromToggle() {
@@ -1720,6 +2087,14 @@
             if (!hint) return;
             if (sel === 'auto') {
                 hint.classList.remove('hidden');
+                if (backendConfig.backendMode) {
+                    if (settings.resolvedAutoModel) {
+                        hint.textContent = `🤖 自動模式：後端最近使用 ${settings.resolvedAutoModel}（遇額度限制將自動切換備援）。`;
+                    } else {
+                        hint.textContent = '🤖 自動模式：Vercel 後端將自動挑選最穩定可用的 Gemini 模型，免手動選擇。';
+                    }
+                    return;
+                }
                 const keyNow = (document.getElementById('settingApiKey')?.value || settings.apiKey || '').trim();
                 const sameKey = keyNow && settings.resolvedAutoKeyTail && keyNow.slice(-6) === settings.resolvedAutoKeyTail;
                 if (sameKey && settings.resolvedAutoModel) {
@@ -1767,6 +2142,7 @@
             const sessChk = document.getElementById('settingApiKeySessionOnly');
             if (sessChk) sessChk.checked = Boolean(settings.apiKeySessionOnly);
             document.getElementById('testConnResult').textContent = '';
+            updateBackendAiModalPanel();
             updateAutoModelHintText();
             document.getElementById('aiSettingsModal').classList.remove('hidden');
         }
@@ -1801,15 +2177,17 @@
                 showToast('請選擇或輸入有效的模型 ID', 'warning');
                 return;
             }
-            const nextKey = document.getElementById('settingApiKey').value.trim();
-            if (nextKey !== settings.apiKey) {
-                settings.resolvedAutoModel = '';
-                settings.resolvedAutoKeyTail = '';
-                cachedAutoModelsList = null;
-                cachedAutoModelsKeyTail = '';
+            if (!backendConfig.backendMode) {
+                const nextKey = document.getElementById('settingApiKey').value.trim();
+                if (nextKey !== settings.apiKey) {
+                    settings.resolvedAutoModel = '';
+                    settings.resolvedAutoKeyTail = '';
+                    cachedAutoModelsList = null;
+                    cachedAutoModelsKeyTail = '';
+                }
+                settings.apiKey = nextKey;
+                settings.apiKeySessionOnly = Boolean(document.getElementById('settingApiKeySessionOnly')?.checked);
             }
-            settings.apiKey = nextKey;
-            settings.apiKeySessionOnly = Boolean(document.getElementById('settingApiKeySessionOnly')?.checked);
             settings.model = selectedModel;
             settings.autoModelDefaultMigrated = true;
             settings.autoAnalyze = document.getElementById('settingAutoAnalyze').checked;
@@ -1818,7 +2196,9 @@
             const label = settings.model === 'auto'
                 ? (settings.resolvedAutoModel ? `自動模式（${settings.resolvedAutoModel}）` : '自動挑選最佳模型')
                 : settings.model;
-            const modeNote = settings.apiKeySessionOnly ? ' · 僅本次分頁有效' : '';
+            const modeNote = backendConfig.backendMode
+                ? ' · Vercel 安全後端'
+                : (settings.apiKeySessionOnly ? ' · 僅本次分頁有效' : '');
             showToast(`AI 設定已儲存！（${label}${modeNote}）`, 'success');
         }
 
@@ -2053,10 +2433,53 @@
         }
 
         async function fetchAvailableGeminiModels() {
-            const apiKey = document.getElementById('settingApiKey').value.trim();
             const resultEl = document.getElementById('testConnResult');
             const btn = document.getElementById('fetchModelsBtn');
             const group = document.getElementById('fetchedModelsGroup');
+
+            if (backendConfig.backendMode) {
+                if (!backendConfig.user) {
+                    resultEl.className = 'text-xs text-red-600 font-medium';
+                    resultEl.textContent = '請先使用 Google 帳號登入再讀取可用模型';
+                    return;
+                }
+                btn.disabled = true;
+                resultEl.className = 'text-xs text-slate-500';
+                resultEl.textContent = '正在向 Vercel 後端查詢可用模型...';
+                try {
+                    const resp = await fetch('/api/ai/models', { method: 'GET', credentials: 'same-origin' });
+                    const data = await resp.json().catch(() => ({}));
+                    if (resp.status === 401) {
+                        backendConfig.user = null;
+                        renderAuthHeaderSlot();
+                        updateSettingsUI();
+                        updateBackendAiModalPanel();
+                        throw new Error(data.error || '登入已過期，請重新登入 Google');
+                    }
+                    if (!resp.ok) {
+                        throw new Error(data.error || `HTTP ${resp.status}`);
+                    }
+                    const models = (data.models || []).map(m => ({ id: m.id, label: m.displayName || m.id }));
+                    group.innerHTML = '';
+                    models.forEach(m => {
+                        const opt = document.createElement('option');
+                        opt.value = m.id;
+                        opt.textContent = `${m.id}（${m.label}）`;
+                        group.appendChild(opt);
+                    });
+                    group.classList.toggle('hidden', models.length === 0);
+                    resultEl.className = 'text-xs text-emerald-600 font-semibold';
+                    resultEl.textContent = `✅ 已載入 ${models.length} 個伺服器可用模型`;
+                } catch (err) {
+                    resultEl.className = 'text-xs text-red-600 font-medium';
+                    resultEl.textContent = `❌ 查詢失敗：${err.message}`;
+                } finally {
+                    btn.disabled = false;
+                }
+                return;
+            }
+
+            const apiKey = document.getElementById('settingApiKey').value.trim();
 
             if (!apiKey) {
                 resultEl.className = 'text-xs text-red-600 font-medium';
@@ -2103,19 +2526,66 @@
         }
 
         async function testGeminiConnection() {
-            const apiKey = document.getElementById('settingApiKey').value.trim();
             const model = getSelectedModelId();
             const resultEl = document.getElementById('testConnResult');
             const btn = document.getElementById('testConnBtn');
 
-            if (!apiKey) {
-                resultEl.className = 'text-xs text-red-600 font-medium';
-                resultEl.textContent = '請先輸入 API Key';
-                return;
-            }
             if (!model) {
                 resultEl.className = 'text-xs text-red-600 font-medium';
                 resultEl.textContent = '請選擇或輸入模型 ID';
+                return;
+            }
+
+            if (backendConfig.backendMode) {
+                if (!backendConfig.user) {
+                    resultEl.className = 'text-xs text-red-600 font-medium';
+                    resultEl.textContent = '請先登入 Google 帳號';
+                    return;
+                }
+                btn.disabled = true;
+                resultEl.className = 'text-xs text-slate-500';
+                resultEl.textContent = '測試 Vercel 安全後端連線中...';
+                try {
+                    const resp = await fetch('/api/ai/test', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ model })
+                    });
+                    const data = await resp.json().catch(() => ({}));
+                    if (resp.status === 401) {
+                        backendConfig.user = null;
+                        renderAuthHeaderSlot();
+                        updateSettingsUI();
+                        updateBackendAiModalPanel();
+                        throw new Error(data.error || '登入已過期，請重新登入 Google');
+                    }
+                    if (!resp.ok || !data.ok) {
+                        throw new Error(data.error || `HTTP ${resp.status}`);
+                    }
+                    if (model === 'auto' && data.usedModel) {
+                        settings.resolvedAutoModel = data.usedModel;
+                        persistSettings();
+                        updateAutoModelHintText();
+                    }
+                    resultEl.className = 'text-xs text-emerald-600 font-semibold';
+                    resultEl.textContent = model === 'auto'
+                        ? `✅ 後端自動挑選成功！使用：${data.usedModel}`
+                        : `✅ 後端連線成功 (${data.usedModel})`;
+                } catch (err) {
+                    resultEl.className = 'text-xs text-red-600 font-medium';
+                    resultEl.textContent = `❌ 失敗：${err.message}`;
+                } finally {
+                    btn.disabled = false;
+                }
+                return;
+            }
+
+            const apiKey = document.getElementById('settingApiKey').value.trim();
+
+            if (!apiKey) {
+                resultEl.className = 'text-xs text-red-600 font-medium';
+                resultEl.textContent = '請先輸入 API Key';
                 return;
             }
 
@@ -2146,6 +2616,44 @@
         }
 
         async function callGeminiFoodAnalysis(imageDataUrl, userHint = '') {
+            if (backendConfig.backendMode) {
+                if (!backendConfig.user) {
+                    throw new Error('AUTH_REQUIRED');
+                }
+                const resp = await fetch('/api/ai/analyze-food', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        imageDataUrl,
+                        userHint: userHint || '',
+                        model: settings.model || 'auto'
+                    })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.status === 401) {
+                    backendConfig.user = null;
+                    renderAuthHeaderSlot();
+                    updateSettingsUI();
+                    throw new Error('AUTH_REQUIRED');
+                }
+                if (!resp.ok) {
+                    throw new Error(data.error || `後端 AI 辨識錯誤 (HTTP ${resp.status})`);
+                }
+                if ((settings.model || 'auto') === 'auto' && data.usedModel) {
+                    settings.resolvedAutoModel = data.usedModel;
+                    persistSettings();
+                }
+                return {
+                    foodName: String(data.foodName || '辨識餐點').trim(),
+                    calories: Math.max(0, Math.round(Number(data.calories) || 0)),
+                    protein: Math.max(0, Math.round((Number(data.protein) || 0) * 10) / 10),
+                    fat: Math.max(0, Math.round((Number(data.fat) || 0) * 10) / 10),
+                    carbs: Math.max(0, Math.round((Number(data.carbs) || 0) * 10) / 10),
+                    remark: String(data.remark || 'Gemini AI 辨識估算').trim()
+                };
+            }
+
             const apiKey = (settings.apiKey || '').trim();
             if (!apiKey) {
                 throw new Error('NO_API_KEY');
@@ -2222,11 +2730,7 @@
                 if (!silent) showToast('此筆紀錄沒有照片可供辨識', 'warning');
                 return false;
             }
-            if (!settings.apiKey || !settings.apiKey.trim()) {
-                if (!silent) {
-                    showToast('請先設定 Gemini API Key 才能使用 AI 辨識', 'warning');
-                    openAiSettingsModal();
-                }
+            if (!ensureAiAccess(silent)) {
                 return false;
             }
             if (analyzingIds.has(id)) return false;
@@ -2256,7 +2760,10 @@
                 return true;
             } catch (err) {
                 if (!silent) {
-                    if (err.message === 'NO_API_KEY') {
+                    if (err.message === 'AUTH_REQUIRED') {
+                        showToast('請先使用 Google 帳號登入後再辨識', 'warning');
+                        openGoogleLoginModal();
+                    } else if (err.message === 'NO_API_KEY') {
                         openAiSettingsModal();
                     } else {
                         showToast(`AI 辨識失敗：${err.message}`, 'error', 5000);
@@ -2271,9 +2778,7 @@
         }
 
         async function batchAnalyzePending() {
-            if (!settings.apiKey || !settings.apiKey.trim()) {
-                showToast('請先設定 Gemini API Key', 'warning');
-                openAiSettingsModal();
+            if (!ensureAiAccess(false)) {
                 return;
             }
             const targets = records.filter(r => r.imageSrc && !r.aiAnalyzed && !analyzingIds.has(r.id));
@@ -2292,12 +2797,51 @@
         // 7b. Gemini AI Workout Burn Analysis & Workout Management
         // ============================================================
         async function callGeminiWorkoutAnalysis({ exerciseType, durationMin, steps, distanceKm, intensity, remark }) {
+            const weight = Number(settings.userWeightKg) || 65;
+
+            if (backendConfig.backendMode) {
+                if (!backendConfig.user) {
+                    throw new Error('AUTH_REQUIRED');
+                }
+                const resp = await fetch('/api/ai/analyze-workout', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        exerciseType,
+                        durationMin,
+                        steps,
+                        distanceKm,
+                        intensity,
+                        remark,
+                        userWeightKg: weight,
+                        model: settings.model || 'auto'
+                    })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.status === 401) {
+                    backendConfig.user = null;
+                    renderAuthHeaderSlot();
+                    updateSettingsUI();
+                    throw new Error('AUTH_REQUIRED');
+                }
+                if (!resp.ok) {
+                    throw new Error(data.error || `後端 AI 運動估算錯誤 (HTTP ${resp.status})`);
+                }
+                if ((settings.model || 'auto') === 'auto' && data.usedModel) {
+                    settings.resolvedAutoModel = data.usedModel;
+                    persistSettings();
+                }
+                return {
+                    caloriesBurned: Math.max(0, Math.round(Number(data.caloriesBurned) || 0)),
+                    remark: String(data.remark || 'Gemini AI 估算消耗熱量').trim()
+                };
+            }
+
             const apiKey = (settings.apiKey || '').trim();
             if (!apiKey) {
                 throw new Error('NO_API_KEY');
             }
-
-            const weight = Number(settings.userWeightKg) || 65;
 
             const prompt = `你是一位專業的台灣運動生理與體適能教練。請根據以下使用者的運動紀錄，使用科學的 METs 與步數/距離模型，估算這次運動的消耗熱量（大卡 kcal）。
 使用者參考體重：${weight} kg
@@ -2457,9 +3001,7 @@
                 showToast('請至少填寫時長、步數或距離其中一項', 'warning');
                 return;
             }
-            if (!settings.apiKey || !settings.apiKey.trim()) {
-                showToast('請先設定 Gemini API Key 才能使用 AI 估算', 'warning');
-                openAiSettingsModal();
+            if (!ensureAiAccess(false)) {
                 return;
             }
 
@@ -2476,7 +3018,10 @@
                 document.getElementById('workoutRemark').value = res.remark;
                 showToast(`AI 估算完成：約消耗 ${res.caloriesBurned} kcal`, 'success');
             } catch (err) {
-                if (err.message === 'NO_API_KEY') {
+                if (err.message === 'AUTH_REQUIRED') {
+                    showToast('請先使用 Google 帳號登入', 'warning');
+                    openGoogleLoginModal();
+                } else if (err.message === 'NO_API_KEY') {
                     openAiSettingsModal();
                 } else {
                     showToast(`AI 估算失敗：${err.message}`, 'error', 5000);
@@ -2548,9 +3093,7 @@
         async function analyzeWorkoutWithAI(id) {
             const item = workouts.find(w => String(w.id) === String(id));
             if (!item) return;
-            if (!settings.apiKey || !settings.apiKey.trim()) {
-                showToast('請先設定 Gemini API Key 才能使用 AI 分析', 'warning');
-                openAiSettingsModal();
+            if (!ensureAiAccess(false)) {
                 return;
             }
             if (analyzingWorkoutIds.has(id)) return;
@@ -2566,7 +3109,10 @@
                 await StorageDB.saveWorkout(item);
                 showToast(`AI 分析完成：${item.exerciseType} 約消耗 ${res.caloriesBurned} kcal`, 'success');
             } catch (err) {
-                if (err.message === 'NO_API_KEY') {
+                if (err.message === 'AUTH_REQUIRED') {
+                    showToast('請先使用 Google 帳號登入', 'warning');
+                    openGoogleLoginModal();
+                } else if (err.message === 'NO_API_KEY') {
                     openAiSettingsModal();
                 } else {
                     showToast(`AI 分析失敗：${err.message}`, 'error', 5000);
@@ -3356,7 +3902,7 @@
             const userHint = (hintInput ? hintInput.value : '').trim();
             const portionSelect = document.getElementById('photoPortionSelect');
             const portionRatio = Number(portionSelect ? portionSelect.value : 1) || 1;
-            const shouldAutoAI = settings.autoAnalyze && Boolean(settings.apiKey && settings.apiKey.trim());
+            const shouldAutoAI = settings.autoAnalyze && isAiReady();
 
             const toUpload = [...stagedPhotos];
             const createdIds = [];
@@ -4846,6 +5392,7 @@
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     resolveConfirmDialog(false);
+                    closeGoogleLoginModal();
                     closeWaterPresetsModal();
                     closeQuickAddModal();
                     closeAiSettingsModal();
@@ -4910,6 +5457,9 @@
             renderWorkouts();
             renderRecords();
             renderDashboard();
+
+            // Detect Vercel backend mode & restore Google login session
+            await initBackendAuth();
         });
     </script>
 </body>
