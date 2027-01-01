@@ -5959,7 +5959,71 @@
             const built = await buildExcelWorkbookFile(exportScope);
             if (!built) return;
             triggerBlobDownload(built.blob, built.filename);
-            showToast('原生 Excel (.xlsx) 報表匯出成功！', 'success');
+            const imgMsg = built.embeddedImages > 0 ? `（已內嵌 ${built.embeddedImages} 張餐點照片）` : '';
+            showToast(`原生 Excel (.xlsx) 報表匯出成功！${imgMsg}`, 'success');
+        }
+
+        function decodeBase64ToUint8Array(base64Str) {
+            const clean = String(base64Str || '').replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+            const bin = atob(clean);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) {
+                bytes[i] = bin.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        async function prepareExcelImageForWorkbook(dataUrl, fallbackW = 400, fallbackH = 400) {
+            const safeUrl = sanitizeSafeImageDataUrl(dataUrl);
+            if (!safeUrl) return null;
+
+            // Re-encode via canvas into a crisp, compact JPEG buffer (supports jpeg/png/webp & keeps .xlsx small for LINE/mobile)
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = () => reject(new Error('Image load failed'));
+                    el.src = safeUrl;
+                });
+                const natW = img.naturalWidth || img.width || fallbackW || 400;
+                const natH = img.naturalHeight || img.height || fallbackH || 400;
+                const maxThumb = 360;
+                let w = natW;
+                let h = natH;
+                if (w > maxThumb || h > maxThumb) {
+                    if (w >= h) {
+                        h = Math.max(1, Math.round((h * maxThumb) / w));
+                        w = maxThumb;
+                    } else {
+                        w = Math.max(1, Math.round((w * maxThumb) / h));
+                        h = maxThumb;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                return {
+                    buffer: decodeBase64ToUint8Array(jpegDataUrl),
+                    extension: 'jpeg',
+                    width: w,
+                    height: h
+                };
+            } catch {
+                // Fallback: decode raw base64 directly if jpeg/png
+                const m = safeUrl.match(/^data:image\/(jpeg|jpg|png);base64,(.+)$/i);
+                if (!m) return null;
+                return {
+                    buffer: decodeBase64ToUint8Array(m[2]),
+                    extension: m[1].toLowerCase() === 'png' ? 'png' : 'jpeg',
+                    width: fallbackW || 400,
+                    height: fallbackH || 400
+                };
+            }
         }
 
         async function buildExcelWorkbookFile(exportScope = null) {
@@ -6055,6 +6119,8 @@
                     return (a.createdAt || 0) - (b.createdAt || 0);
                 });
 
+                let embeddedImages = 0;
+
                 for (let i = 0; i < sortedRecords.length; i++) {
                     const rec = sortedRecords[i];
                     const st = dailyStatusMap[rec.rawDate];
@@ -6079,8 +6145,8 @@
                     ]);
 
                     const rowIndex = row.number; // 1-indexed
-                    const hasImg = Boolean(rec.imageSrc && rec.imageSrc.startsWith('data:image/'));
-                    row.height = hasImg ? 88 : 28;
+                    const hasImg = Boolean(safeImgSrc);
+                    row.height = hasImg ? 90 : 28;
 
                     const isEven = i % 2 === 1;
                     row.eachCell({ includeEmpty: true }, (cell, colNum) => {
@@ -6101,29 +6167,47 @@
                         }
                     });
 
-                    // Embed real image cleanly scaled within cell D (col index 3)
+                    // Embed real image as spec-compliant twoCellAnchor (compatible with Excel, iOS QuickLook/LINE, Google Sheets, Numbers)
                     if (hasImg) {
-                        const match = rec.imageSrc.match(/^data:image\/(jpeg|jpg|png);base64,(.+)$/i);
-                        if (match) {
-                            const ext = match[1].toLowerCase() === 'png' ? 'png' : 'jpeg';
+                        const preparedImg = await prepareExcelImageForWorkbook(safeImgSrc, rec.imgWidth, rec.imgHeight);
+                        if (preparedImg && preparedImg.buffer && preparedImg.buffer.length > 0) {
                             const imageId = workbook.addImage({
-                                base64: rec.imageSrc,
-                                extension: ext
+                                buffer: preparedImg.buffer,
+                                extension: preparedImg.extension
                             });
 
-                            const maxBoxW = 112;
-                            const maxBoxH = 104;
-                            const origW = rec.imgWidth || 400;
-                            const origH = rec.imgHeight || 400;
-                            const scale = Math.min(maxBoxW / origW, maxBoxH / origH);
-                            const drawW = Math.max(20, Math.round(origW * scale));
-                            const drawH = Math.max(20, Math.round(origH * scale));
+                            const cellW = 138; // Col D width 19 (~138px)
+                            const cellH = 120; // Row height 90pt (~120px)
+                            const maxBoxW = 122;
+                            const maxBoxH = 106;
+                            const scale = Math.min(maxBoxW / preparedImg.width, maxBoxH / preparedImg.height);
+                            const drawW = Math.max(24, Math.round(preparedImg.width * scale));
+                            const drawH = Math.max(24, Math.round(preparedImg.height * scale));
+                            const padLeft = Math.max(4, Math.round((cellW - drawW) / 2));
+                            const padTop = Math.max(4, Math.round((cellH - drawH) / 2));
+                            const EMU_PER_PX = 9525;
+                            const r0 = rowIndex - 1; // 0-indexed row (>= 2)
 
                             ws1.addImage(imageId, {
-                                tl: { col: 3.12, row: (rowIndex - 1) + 0.07 },
-                                ext: { width: drawW, height: drawH },
+                                tl: {
+                                    col: 3,
+                                    row: r0,
+                                    nativeCol: 3,
+                                    nativeColOff: padLeft * EMU_PER_PX,
+                                    nativeRow: r0,
+                                    nativeRowOff: padTop * EMU_PER_PX
+                                },
+                                br: {
+                                    col: 3,
+                                    row: r0,
+                                    nativeCol: 3,
+                                    nativeColOff: (padLeft + drawW) * EMU_PER_PX,
+                                    nativeRow: r0,
+                                    nativeRowOff: (padTop + drawH) * EMU_PER_PX
+                                },
                                 editAs: 'oneCell'
                             });
+                            embeddedImages++;
                         }
                     }
                 }
@@ -6386,7 +6470,7 @@
                     : (scope.start === scope.end ? scope.start : `${scope.start}_至_${scope.end}`);
                 const filename = `每日飲食紀錄_${filenameSuffix}.xlsx`;
                 const file = new File([blob], filename, { type: mimeType });
-                return { blob, file, filename };
+                return { blob, file, filename, embeddedImages };
             } catch (err) {
                 console.error(err);
                 showToast(`匯出 Excel 失敗：${err.message}`, 'error', 5000);
