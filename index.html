@@ -721,6 +721,7 @@
                         </button>
                     </div>
                     <select id="settingModel" onchange="onSettingModelChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <option value="auto">✨ 自動挑選最佳可用模型（預設，免自選）</option>
                         <optgroup label="Gemini 4 系列">
                             <option value="gemini-4-neon">gemini-4-neon（Gemini 4 Neon：旗艦高精度）</option>
                             <option value="gemini-4-carbon">gemini-4-carbon（Gemini 4 Carbon：深度推理）</option>
@@ -735,6 +736,9 @@
                         <optgroup id="fetchedModelsGroup" label="此 API Key 實測可用模型" class="hidden"></optgroup>
                         <option value="__custom__">✏️ 自訂模型 ID...</option>
                     </select>
+                    <p id="autoModelStatusHint" class="text-[11px] text-emerald-700 mt-1.5 bg-emerald-50 border border-emerald-200/70 rounded-lg px-2.5 py-1.5">
+                        🤖 自動模式：系統將依你的 API Key 自動挑選最穩定可用的模型，遇額度限制時會自動切換備援。
+                    </p>
                     <input type="text" id="settingCustomModel" placeholder="輸入完整模型 ID，例如：gemini-4-neon" class="hidden mt-2 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                 </div>
                 <label class="flex items-center gap-2 text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 cursor-pointer select-none">
@@ -948,7 +952,10 @@
         let analyzingWorkoutIds = new Set();
         let settings = {
             apiKey: '',
-            model: 'gemini-2.5-flash',
+            model: 'auto',
+            resolvedAutoModel: '',
+            resolvedAutoKeyTail: '',
+            autoModelDefaultMigrated: true,
             autoAnalyze: true,
             goalCalories: 2000,
             goalProtein: 120,
@@ -1342,6 +1349,13 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     settings = { ...settings, ...parsed };
+                    if (!parsed.autoModelDefaultMigrated) {
+                        if (!parsed.model || parsed.model === 'gemini-2.5-flash') {
+                            settings.model = 'auto';
+                        }
+                        settings.autoModelDefaultMigrated = true;
+                        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+                    }
                 }
             } catch {}
             updateSettingsUI();
@@ -1380,6 +1394,24 @@
             return sel;
         }
 
+        function updateAutoModelHintText() {
+            const hint = document.getElementById('autoModelStatusHint');
+            const sel = document.getElementById('settingModel')?.value;
+            if (!hint) return;
+            if (sel === 'auto') {
+                hint.classList.remove('hidden');
+                const keyNow = (document.getElementById('settingApiKey')?.value || settings.apiKey || '').trim();
+                const sameKey = keyNow && settings.resolvedAutoKeyTail && keyNow.slice(-6) === settings.resolvedAutoKeyTail;
+                if (sameKey && settings.resolvedAutoModel) {
+                    hint.textContent = `🤖 自動模式：目前已自動選用 ${settings.resolvedAutoModel}（遇額度限制將自動切換備援）。`;
+                } else {
+                    hint.textContent = '🤖 自動模式：系統將依你的 API Key 自動挑選最穩定可用的模型，免手動選擇。';
+                }
+            } else {
+                hint.classList.add('hidden');
+            }
+        }
+
         function onSettingModelChange() {
             const sel = document.getElementById('settingModel').value;
             const customInput = document.getElementById('settingCustomModel');
@@ -1389,6 +1421,7 @@
             } else {
                 customInput.classList.add('hidden');
             }
+            updateAutoModelHintText();
         }
 
         function openAiSettingsModal() {
@@ -1397,7 +1430,7 @@
 
             const modelSelect = document.getElementById('settingModel');
             const customInput = document.getElementById('settingCustomModel');
-            const savedModel = settings.model || 'gemini-2.5-flash';
+            const savedModel = settings.model || 'auto';
             const hasOption = Array.from(modelSelect.options).some(o => o.value === savedModel);
 
             if (hasOption) {
@@ -1412,6 +1445,7 @@
 
             document.getElementById('settingAutoAnalyze').checked = Boolean(settings.autoAnalyze);
             document.getElementById('testConnResult').textContent = '';
+            updateAutoModelHintText();
             document.getElementById('aiSettingsModal').classList.remove('hidden');
         }
 
@@ -1430,12 +1464,23 @@
                 showToast('請選擇或輸入有效的模型 ID', 'warning');
                 return;
             }
-            settings.apiKey = document.getElementById('settingApiKey').value.trim();
+            const nextKey = document.getElementById('settingApiKey').value.trim();
+            if (nextKey !== settings.apiKey) {
+                settings.resolvedAutoModel = '';
+                settings.resolvedAutoKeyTail = '';
+                cachedAutoModelsList = null;
+                cachedAutoModelsKeyTail = '';
+            }
+            settings.apiKey = nextKey;
             settings.model = selectedModel;
+            settings.autoModelDefaultMigrated = true;
             settings.autoAnalyze = document.getElementById('settingAutoAnalyze').checked;
             persistSettings();
             closeAiSettingsModal();
-            showToast(`AI 設定已儲存！（模型：${settings.model}）`, 'success');
+            const label = settings.model === 'auto'
+                ? (settings.resolvedAutoModel ? `自動模式（${settings.resolvedAutoModel}）` : '自動挑選最佳模型')
+                : settings.model;
+            showToast(`AI 設定已儲存！（${label}）`, 'success');
         }
 
         function updateMacroCalcHint() {
@@ -1544,8 +1589,118 @@
         }
 
         // ============================================================
-        // 7. Gemini API Integration
+        // 7. Gemini API Integration (with Smart Auto-Model Selection & Fallback)
         // ============================================================
+        const AUTO_MODEL_PRIORITY = [
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite',
+            'gemini-2.0-flash',
+            'gemini-4-hydrogen',
+            'gemini-4-neon',
+            'gemini-2.5-pro',
+            'gemini-3.1-pro-preview',
+            'gemini-4-carbon'
+        ];
+        let cachedAutoModelsList = null;
+        let cachedAutoModelsKeyTail = '';
+
+        function isGeneralVisionGeminiModel(id) {
+            if (!id || !/^gemini/i.test(id)) return false;
+            return !/(embedding|tts|imagen|aqa|audio|robotics|computer-use|live|veo|learnlm|gemma|med)/i.test(id);
+        }
+
+        async function getAutoModelCandidates(apiKey, forceRefresh = false) {
+            const tail = apiKey.slice(-6);
+            if (!forceRefresh && Array.isArray(cachedAutoModelsList) && cachedAutoModelsList.length > 0 && cachedAutoModelsKeyTail === tail) {
+                return cachedAutoModelsList;
+            }
+
+            let availableIds = [];
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`;
+                const resp = await fetch(url);
+                const data = await resp.json();
+                if (resp.ok && Array.isArray(data.models)) {
+                    availableIds = data.models
+                        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                        .map(m => (m.name || '').replace(/^models\//, ''))
+                        .filter(isGeneralVisionGeminiModel);
+                }
+            } catch {}
+
+            const ordered = [];
+            const seen = new Set();
+            const addCandidate = (id) => {
+                if (id && !seen.has(id)) {
+                    seen.add(id);
+                    ordered.push(id);
+                }
+            };
+
+            // If we have a previously verified model for this same key, try it first
+            if (!forceRefresh && settings.resolvedAutoModel && settings.resolvedAutoKeyTail === tail) {
+                if (availableIds.length === 0 || availableIds.includes(settings.resolvedAutoModel)) {
+                    addCandidate(settings.resolvedAutoModel);
+                }
+            }
+
+            if (availableIds.length > 0) {
+                // First add priority models that exist for this key
+                AUTO_MODEL_PRIORITY.forEach(p => {
+                    if (availableIds.includes(p)) addCandidate(p);
+                });
+                // Then any other flash models, then remaining general gemini models
+                availableIds.filter(id => /flash/i.test(id)).forEach(addCandidate);
+                availableIds.forEach(addCandidate);
+            } else {
+                // Fallback static priority list if listing endpoint was unavailable
+                AUTO_MODEL_PRIORITY.forEach(addCandidate);
+            }
+
+            cachedAutoModelsList = ordered;
+            cachedAutoModelsKeyTail = tail;
+            return ordered;
+        }
+
+        async function callGeminiGenerateContent(apiKey, requestBody, modelPreference = null, forceRefresh = false) {
+            const pref = (modelPreference || settings.model || 'auto').trim();
+            const isAuto = pref === 'auto' || !pref;
+            const candidates = isAuto
+                ? (await getAutoModelCandidates(apiKey, forceRefresh)).slice(0, 5)
+                : [pref];
+
+            let lastError = null;
+            for (let i = 0; i < candidates.length; i++) {
+                const candidateModel = candidates[i];
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok) {
+                    if (isAuto) {
+                        settings.resolvedAutoModel = candidateModel;
+                        settings.resolvedAutoKeyTail = apiKey.slice(-6);
+                        persistSettings();
+                        updateAutoModelHintText();
+                    }
+                    return { data, usedModel: candidateModel };
+                }
+
+                const errMsg = data?.error?.message || `Gemini API 錯誤 (HTTP ${resp.status})`;
+                lastError = new Error(errMsg);
+
+                // In auto mode, retry next candidate when model is unavailable, forbidden, rate-limited, or overloaded
+                const retryable = isAuto && ([400, 403, 404, 429, 503].includes(resp.status));
+                if (!retryable) {
+                    throw lastError;
+                }
+            }
+            throw lastError || new Error('找不到可用的 Gemini 模型，請確認 API Key 權限');
+        }
+
         async function fetchAvailableGeminiModels() {
             const apiKey = document.getElementById('settingApiKey').value.trim();
             const resultEl = document.getElementById('testConnResult');
@@ -1588,7 +1743,7 @@
                 group.classList.toggle('hidden', models.length === 0);
 
                 resultEl.className = 'text-xs text-emerald-600 font-semibold';
-                resultEl.textContent = `✅ 已載入 ${models.length} 個可用模型，請展開上方選單挑選`;
+                resultEl.textContent = `✅ 已載入 ${models.length} 個可用模型（可維持自動挑選，或手動展開挑選）`;
             } catch (err) {
                 resultEl.className = 'text-xs text-red-600 font-medium';
                 resultEl.textContent = `❌ 查詢失敗：${err.message}`;
@@ -1616,24 +1771,22 @@
 
             btn.disabled = true;
             resultEl.className = 'text-xs text-slate-500';
-            resultEl.textContent = '測試連線中...';
+            resultEl.textContent = model === 'auto' ? '自動偵測最佳可用模型並測試中...' : '測試連線中...';
 
             try {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                const resp = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
+                const { usedModel } = await callGeminiGenerateContent(
+                    apiKey,
+                    {
                         contents: [{ parts: [{ text: '回覆 OK 即可' }] }],
                         generationConfig: { maxOutputTokens: 16 }
-                    })
-                });
-                const data = await resp.json();
-                if (!resp.ok) {
-                    throw new Error(data?.error?.message || `HTTP ${resp.status}`);
-                }
+                    },
+                    model,
+                    true
+                );
                 resultEl.className = 'text-xs text-emerald-600 font-semibold';
-                resultEl.textContent = `✅ 連線成功 (${model})`;
+                resultEl.textContent = model === 'auto'
+                    ? `✅ 自動挑選成功！目前使用：${usedModel}`
+                    : `✅ 連線成功 (${usedModel})`;
             } catch (err) {
                 resultEl.className = 'text-xs text-red-600 font-medium';
                 resultEl.textContent = `❌ 失敗：${err.message}`;
@@ -1654,7 +1807,6 @@
             }
             const mimeType = match[1];
             const base64Data = match[2];
-            const model = settings.model || 'gemini-2.5-flash';
 
             const hintBlock = userHint && userHint.trim()
                 ? `\n【使用者補充說明的實際品項、份量或調味細節（請務必優先採納這些資訊，並結合照片視覺份量綜合精算）】：\n${userHint.trim()}\n`
@@ -1671,40 +1823,30 @@
   "remark": "簡短營養點評與份量估計依據（15~45字繁體中文）"
 }`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const resp = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{
-                        parts: [
-                            { text: prompt },
-                            { inlineData: { mimeType, data: base64Data } }
-                        ]
-                    }],
-                    generationConfig: {
-                        temperature: 0.2,
-                        responseMimeType: 'application/json',
-                        responseSchema: {
-                            type: 'OBJECT',
-                            properties: {
-                                foodName: { type: 'STRING' },
-                                calories: { type: 'NUMBER' },
-                                protein: { type: 'NUMBER' },
-                                fat: { type: 'NUMBER' },
-                                carbs: { type: 'NUMBER' },
-                                remark: { type: 'STRING' }
-                            },
-                            required: ['foodName', 'calories', 'protein', 'fat', 'carbs', 'remark']
-                        }
+            const { data } = await callGeminiGenerateContent(apiKey, {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType, data: base64Data } }
+                    ]
+                }],
+                generationConfig: {
+                    temperature: 0.2,
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            foodName: { type: 'STRING' },
+                            calories: { type: 'NUMBER' },
+                            protein: { type: 'NUMBER' },
+                            fat: { type: 'NUMBER' },
+                            carbs: { type: 'NUMBER' },
+                            remark: { type: 'STRING' }
+                        },
+                        required: ['foodName', 'calories', 'protein', 'fat', 'carbs', 'remark']
                     }
-                })
+                }
             });
-
-            const data = await resp.json();
-            if (!resp.ok) {
-                throw new Error(data?.error?.message || `Gemini API 錯誤 (HTTP ${resp.status})`);
-            }
 
             const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
             if (!rawText) {
@@ -1805,7 +1947,6 @@
                 throw new Error('NO_API_KEY');
             }
 
-            const model = settings.model || 'gemini-2.5-flash';
             const weight = Number(settings.userWeightKg) || 65;
 
             const prompt = `你是一位專業的台灣運動生理與體適能教練。請根據以下使用者的運動紀錄，使用科學的 METs 與步數/距離模型，估算這次運動的消耗熱量（大卡 kcal）。
@@ -1823,31 +1964,21 @@
   "remark": "簡潔估算說明與運動建議（15~45字繁體中文，可簡述採用的 MET 值或強度依據）"
 }`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const resp = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                    generationConfig: {
-                        temperature: 0.2,
-                        responseMimeType: 'application/json',
-                        responseSchema: {
-                            type: 'OBJECT',
-                            properties: {
-                                caloriesBurned: { type: 'NUMBER' },
-                                remark: { type: 'STRING' }
-                            },
-                            required: ['caloriesBurned', 'remark']
-                        }
+            const { data } = await callGeminiGenerateContent(apiKey, {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    temperature: 0.2,
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            caloriesBurned: { type: 'NUMBER' },
+                            remark: { type: 'STRING' }
+                        },
+                        required: ['caloriesBurned', 'remark']
                     }
-                })
+                }
             });
-
-            const data = await resp.json();
-            if (!resp.ok) {
-                throw new Error(data?.error?.message || `Gemini API 錯誤 (HTTP ${resp.status})`);
-            }
 
             const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
             if (!rawText) {
