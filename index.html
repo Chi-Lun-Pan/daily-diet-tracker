@@ -193,16 +193,18 @@
                 <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
                     <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
                         <span>💧 當日喝水量</span>
-                        <span id="dashWaterGoalText">目標 2500 ml</span>
+                        <div class="flex items-center gap-1.5">
+                            <span id="dashWaterGoalText">目標 2500 ml</span>
+                            <button type="button" onclick="openWaterPresetsModal()" class="text-[11px] text-sky-600 hover:text-sky-800 hover:bg-sky-100 px-1.5 py-0.5 rounded transition" title="自訂喝水 ml 快捷按鈕">⚙️</button>
+                        </div>
                     </div>
-                    <div class="flex items-baseline justify-between">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <div>
                             <span id="dashWaterVal" class="text-2xl font-bold text-sky-600">0</span>
                             <span class="text-xs text-slate-500">ml</span>
                         </div>
-                        <div class="flex gap-1">
-                            <button onclick="quickAddWater(250)" class="text-[11px] bg-sky-100 hover:bg-sky-200 text-sky-700 font-semibold px-2 py-1 rounded-md transition">+250</button>
-                            <button onclick="quickAddWater(500)" class="text-[11px] bg-sky-100 hover:bg-sky-200 text-sky-700 font-semibold px-2 py-1 rounded-md transition">+500</button>
+                        <div id="dashWaterQuickBtns" class="flex flex-wrap gap-1 justify-end">
+                            <!-- Dynamically rendered from settings.waterQuickOptions -->
                         </div>
                     </div>
                     <div class="w-full bg-slate-200 rounded-full h-2 mt-2.5 overflow-hidden">
@@ -666,21 +668,66 @@
 
                 <!-- TAB 3: DAILY STATUS (WATER & POOP) -->
                 <div id="qaPanelStatus" class="hidden space-y-4">
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70">
-                        <div class="col-span-2 sm:col-span-1">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">日期選擇</label>
-                            <input type="date" id="statusDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="loadStatusInputsForDate(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    <!-- Date Picker -->
+                    <div class="bg-slate-50 px-4 py-3 rounded-xl border border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                        <label for="statusDate" class="text-xs font-semibold text-slate-600">📅 記錄日期</label>
+                        <input type="date" id="statusDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="loadStatusInputsForDate(this.value)" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+
+                    <!-- Quick Interactive Water & Poop Controls -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Water Quick Add Card -->
+                        <div class="bg-sky-50/70 border border-sky-200/80 rounded-xl p-4 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-sky-800">💧 喝水量快捷累加</span>
+                                <button type="button" onclick="openWaterPresetsModal()" class="text-[11px] bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold px-2 py-1 rounded-lg transition">
+                                    ⚙️ 自訂 ml 選項
+                                </button>
+                            </div>
+                            <div class="flex items-baseline justify-between">
+                                <div>
+                                    <span id="qaWaterDisplay" class="text-2xl font-bold text-sky-700">0</span>
+                                    <span class="text-xs text-slate-500">ml</span>
+                                </div>
+                                <button type="button" onclick="adjustModalWater(-100)" class="text-xs bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold px-2.5 py-1 rounded-lg transition" title="減少 100ml">-100</button>
+                            </div>
+                            <div id="qaWaterQuickBtns" class="flex flex-wrap gap-1.5">
+                                <!-- Dynamically rendered from settings.waterQuickOptions -->
+                            </div>
+                        </div>
+
+                        <!-- Poop Quick Stepper Card -->
+                        <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-4 flex flex-col justify-between space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-amber-800">🚽 排便次數快捷調整</span>
+                                <span id="qaPoopGoalHint" class="text-[11px] text-amber-700">目標 1 次</span>
+                            </div>
+                            <div class="flex items-center justify-between py-1">
+                                <div>
+                                    <span id="qaPoopDisplay" class="text-2xl font-bold text-amber-700">0</span>
+                                    <span class="text-xs text-slate-500">次</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="adjustModalPoop(-1)" class="w-10 h-10 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-lg shadow-sm transition">−</button>
+                                    <button type="button" onclick="adjustModalPoop(1)" class="w-10 h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-lg shadow-sm transition">＋</button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-amber-700/80">點擊 ＋／− 會立即儲存並同步總覽</p>
+                        </div>
+                    </div>
+
+                    <!-- Manual Exact Value Input -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">手動微調喝水 (ml)</label>
+                            <input type="number" inputmode="numeric" id="statusWater" value="0" min="0" step="50" oninput="syncQaStatusDisplaysFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">當日喝水量 (ml)</label>
-                            <input type="number" inputmode="numeric" id="statusWater" value="2500" min="0" step="100" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">手動微調排便 (次)</label>
+                            <input type="number" inputmode="numeric" id="statusPoop" value="0" min="0" max="20" oninput="syncQaStatusDisplaysFromInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                         </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">當日排便次數</label>
-                            <input type="number" inputmode="numeric" id="statusPoop" value="1" min="0" max="20" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        </div>
-                        <button type="button" onclick="saveDailyStatus()" class="col-span-2 sm:col-span-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition shadow-sm">
-                            💾 儲存此日喝水與排便狀態
+                        <button type="button" onclick="saveDailyStatus()" class="col-span-2 sm:col-span-1 bg-slate-800 hover:bg-slate-900 text-white font-semibold px-4 py-2.5 sm:py-2 rounded-xl text-sm transition shadow-sm">
+                            💾 儲存並完成
                         </button>
                     </div>
 
@@ -908,6 +955,50 @@
         </div>
     </div>
 
+    <!-- Modal 4: Water Quick-Add ml Presets Settings Modal -->
+    <div id="waterPresetsModal" onclick="if(event.target===this) closeWaterPresetsModal()" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-sky-600 text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2">💧 自訂喝水 ml 快捷按鈕</h3>
+                <button type="button" onclick="closeWaterPresetsModal()" class="text-sky-100 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">新增自訂容量（ml）</label>
+                    <div class="flex gap-2">
+                        <input type="number" inputmode="numeric" id="newWaterPresetInput" min="10" max="5000" step="10" placeholder="例如：350、600、750..." onkeydown="if(event.key==='Enter'){event.preventDefault();addWaterPresetOption();}" class="flex-grow px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <button type="button" onclick="addWaterPresetOption()" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition whitespace-nowrap">
+                            ＋ 新增
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-xs font-semibold text-slate-500 mb-1.5">常見水壺／杯子容量（點一下快速加入）</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="addWaterPresetValue(150)" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-slate-600 px-2.5 py-1 rounded-lg transition">+150ml</button>
+                        <button type="button" onclick="addWaterPresetValue(200)" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-slate-600 px-2.5 py-1 rounded-lg transition">+200ml</button>
+                        <button type="button" onclick="addWaterPresetValue(300)" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-slate-600 px-2.5 py-1 rounded-lg transition">+300ml</button>
+                        <button type="button" onclick="addWaterPresetValue(350)" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-slate-600 px-2.5 py-1 rounded-lg transition">+350ml</button>
+                        <button type="button" onclick="addWaterPresetValue(600)" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-slate-600 px-2.5 py-1 rounded-lg transition">+600ml</button>
+                        <button type="button" onclick="addWaterPresetValue(750)" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-slate-600 px-2.5 py-1 rounded-lg transition">+750ml</button>
+                        <button type="button" onclick="addWaterPresetValue(1000)" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 text-slate-600 px-2.5 py-1 rounded-lg transition">+1000ml</button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-xs font-semibold text-slate-600 mb-2">目前顯示的快捷按鈕（點擊 × 移除）</div>
+                    <div id="waterPresetsListContainer" class="flex flex-wrap gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 min-h-[52px]"></div>
+                    <p class="text-[11px] text-slate-400 mt-1.5">修改會即時套用到「單日總覽卡片」與「新增當日紀錄 → 喝水排便」。</p>
+                </div>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 flex items-center justify-between border-t border-slate-200">
+                <button type="button" onclick="resetWaterPresetOptions()" class="text-xs text-slate-500 hover:text-slate-700 underline">恢復預設 (250 / 500)</button>
+                <button type="button" onclick="closeWaterPresetsModal()" class="px-5 py-2 text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg shadow-sm transition">完成</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom In-App Confirm Modal (Works in all mobile browsers & LINE webview) -->
     <div id="confirmDialogModal" onclick="if(event.target===this) resolveConfirmDialog(false)" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
@@ -967,7 +1058,8 @@
             goalExerciseMinutes: 30,
             goalSteps: 8000,
             userWeightKg: 65,
-            exerciseHistory: []
+            exerciseHistory: [],
+            waterQuickOptions: [250, 500]
         };
 
         let analyzingIds = new Set();
@@ -1366,6 +1458,162 @@
                 localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
             } catch {}
             updateSettingsUI();
+        }
+
+        function getWaterQuickOptions() {
+            const raw = Array.isArray(settings.waterQuickOptions) ? settings.waterQuickOptions : [250, 500];
+            const cleaned = Array.from(new Set(raw.map(v => Math.round(Number(v) || 0)).filter(v => v >= 10 && v <= 5000))).sort((a, b) => a - b);
+            return cleaned.length > 0 ? cleaned : [250, 500];
+        }
+
+        function renderWaterQuickButtons() {
+            const options = getWaterQuickOptions();
+
+            const dashWrap = document.getElementById('dashWaterQuickBtns');
+            if (dashWrap) {
+                dashWrap.innerHTML = '';
+                options.forEach(ml => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.onclick = () => quickAddWater(ml);
+                    btn.className = 'text-[11px] bg-sky-100 hover:bg-sky-200 text-sky-700 font-semibold px-2 py-1 rounded-md transition';
+                    btn.textContent = `+${ml}`;
+                    dashWrap.appendChild(btn);
+                });
+            }
+
+            const qaWrap = document.getElementById('qaWaterQuickBtns');
+            if (qaWrap) {
+                qaWrap.innerHTML = '';
+                options.forEach(ml => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.onclick = () => adjustModalWater(ml);
+                    btn.className = 'text-xs bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-semibold px-3 py-1.5 rounded-lg shadow-sm transition';
+                    btn.textContent = `+${ml} ml`;
+                    qaWrap.appendChild(btn);
+                });
+            }
+
+            const listWrap = document.getElementById('waterPresetsListContainer');
+            if (listWrap) {
+                listWrap.innerHTML = '';
+                options.forEach(ml => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-1.5 bg-sky-100 text-sky-800 text-xs font-semibold px-3 py-1.5 rounded-lg border border-sky-200';
+                    chip.innerHTML = `<span>+${ml} ml</span><button type="button" onclick="removeWaterPresetOption(${ml})" class="text-sky-600 hover:text-red-600 font-bold leading-none px-0.5" title="移除">&times;</button>`;
+                    listWrap.appendChild(chip);
+                });
+            }
+        }
+
+        function openWaterPresetsModal() {
+            renderWaterQuickButtons();
+            document.getElementById('newWaterPresetInput').value = '';
+            document.getElementById('waterPresetsModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('newWaterPresetInput')?.focus(), 50);
+        }
+
+        function closeWaterPresetsModal() {
+            const m = document.getElementById('waterPresetsModal');
+            if (m) m.classList.add('hidden');
+        }
+
+        function addWaterPresetValue(val) {
+            const ml = Math.round(Number(val) || 0);
+            if (ml < 10 || ml > 5000) {
+                showToast('請輸入 10 ～ 5000 之間的 ml 數值', 'warning');
+                return;
+            }
+            const cur = getWaterQuickOptions();
+            if (cur.includes(ml)) {
+                showToast(`+${ml} ml 按鈕已存在`, 'info', 2000);
+                return;
+            }
+            if (cur.length >= 10) {
+                showToast('最多可設定 10 個快捷按鈕，請先移除不需要的項目', 'warning');
+                return;
+            }
+            settings.waterQuickOptions = [...cur, ml].sort((a, b) => a - b);
+            persistSettings();
+            renderWaterQuickButtons();
+            showToast(`已新增 +${ml} ml 快捷按鈕`, 'success', 2000);
+        }
+
+        function addWaterPresetOption() {
+            const input = document.getElementById('newWaterPresetInput');
+            const val = Number(input.value);
+            if (!val) {
+                showToast('請先輸入 ml 數值（例如 350 或 600）', 'warning');
+                input.focus();
+                return;
+            }
+            addWaterPresetValue(val);
+            input.value = '';
+            input.focus();
+        }
+
+        function removeWaterPresetOption(ml) {
+            const cur = getWaterQuickOptions();
+            if (cur.length <= 1) {
+                showToast('至少需保留 1 個喝水快捷按鈕', 'warning');
+                return;
+            }
+            settings.waterQuickOptions = cur.filter(v => v !== ml);
+            persistSettings();
+            renderWaterQuickButtons();
+        }
+
+        function resetWaterPresetOptions() {
+            settings.waterQuickOptions = [250, 500];
+            persistSettings();
+            renderWaterQuickButtons();
+            showToast('已恢復預設喝水快捷按鈕（250 / 500 ml）', 'info', 2000);
+        }
+
+        function syncQaStatusDisplaysFromInputs() {
+            const w = Math.max(0, Number(document.getElementById('statusWater')?.value) || 0);
+            const p = Math.max(0, Number(document.getElementById('statusPoop')?.value) || 0);
+            const wEl = document.getElementById('qaWaterDisplay');
+            const pEl = document.getElementById('qaPoopDisplay');
+            const goalEl = document.getElementById('qaPoopGoalHint');
+            if (wEl) wEl.textContent = w.toLocaleString();
+            if (pEl) pEl.textContent = p;
+            if (goalEl) goalEl.textContent = `目標 ${settings.goalPoop || 1} 次`;
+        }
+
+        async function adjustModalWater(delta) {
+            const date = document.getElementById('statusDate').value || getLocalTodayStr();
+            const curWater = Math.max(0, Number(document.getElementById('statusWater').value) || 0);
+            const curPoop = Math.max(0, Number(document.getElementById('statusPoop').value) || 0);
+            const nextWater = Math.max(0, curWater + delta);
+
+            document.getElementById('statusWater').value = nextWater;
+            syncQaStatusDisplaysFromInputs();
+
+            dailyStatusMap[date] = { water: nextWater, poop: curPoop };
+            renderDailyStatusBadges();
+            renderDashboard();
+            renderRecords();
+            showToast(`${date} 喝水量 ${delta >= 0 ? '+' : ''}${delta}ml（目前 ${nextWater}ml）`, 'success', 1800);
+            try { await StorageDB.saveDailyStatus(date, dailyStatusMap[date]); } catch (e) { console.warn(e); }
+        }
+
+        async function adjustModalPoop(delta) {
+            const date = document.getElementById('statusDate').value || getLocalTodayStr();
+            const curWater = Math.max(0, Number(document.getElementById('statusWater').value) || 0);
+            const curPoop = Math.max(0, Number(document.getElementById('statusPoop').value) || 0);
+            const nextPoop = Math.max(0, curPoop + delta);
+
+            document.getElementById('statusPoop').value = nextPoop;
+            syncQaStatusDisplaysFromInputs();
+
+            dailyStatusMap[date] = { water: curWater, poop: nextPoop };
+            renderDailyStatusBadges();
+            renderDashboard();
+            renderRecords();
+            showToast(`${date} 排便次數：${nextPoop} 次`, 'info', 1500);
+            try { await StorageDB.saveDailyStatus(date, dailyStatusMap[date]); } catch (e) { console.warn(e); }
         }
 
         function updateSettingsUI() {
@@ -2425,9 +2673,10 @@
                 document.getElementById('statusWater').value = st.water;
                 document.getElementById('statusPoop').value = st.poop;
             } else {
-                document.getElementById('statusWater').value = settings.goalWater || 2500;
-                document.getElementById('statusPoop').value = 1;
+                document.getElementById('statusWater').value = 0;
+                document.getElementById('statusPoop').value = 0;
             }
+            syncQaStatusDisplaysFromInputs();
             if (document.getElementById('dashboardDate').value !== dateStr) {
                 document.getElementById('dashboardDate').value = dateStr;
                 renderDashboard();
@@ -2848,8 +3097,9 @@
             document.getElementById('workoutDate').value = dashDate;
             document.getElementById('statusDate').value = dashDate;
             const st = dailyStatusMap[dashDate];
-            document.getElementById('statusWater').value = st ? st.water : (settings.goalWater || 2500);
-            document.getElementById('statusPoop').value = st ? st.poop : 1;
+            document.getElementById('statusWater').value = st ? st.water : 0;
+            document.getElementById('statusPoop').value = st ? st.poop : 0;
+            syncQaStatusDisplaysFromInputs();
             updateQuickAddDateHint(dashDate);
         }
 
@@ -2864,8 +3114,10 @@
             document.getElementById('mealTypeSelect').value = getDefaultMealTypeByNow();
 
             const st = dailyStatusMap[targetDate];
-            document.getElementById('statusWater').value = st ? st.water : (settings.goalWater || 2500);
-            document.getElementById('statusPoop').value = st ? st.poop : 1;
+            document.getElementById('statusWater').value = st ? st.water : 0;
+            document.getElementById('statusPoop').value = st ? st.poop : 0;
+            syncQaStatusDisplaysFromInputs();
+            renderWaterQuickButtons();
 
             updateQuickAddDateHint(targetDate);
             switchQuickAddTab(tab);
@@ -3490,6 +3742,7 @@
                     userWeightKg: settings.userWeightKg
                 },
                 exerciseHistory: settings.exerciseHistory || [],
+                waterQuickOptions: getWaterQuickOptions(),
                 dailyStatusMap,
                 records,
                 workouts
@@ -3592,6 +3845,9 @@
                         const mergedHist = Array.from(new Set([...data.exerciseHistory, ...(settings.exerciseHistory || [])])).filter(Boolean);
                         settings.exerciseHistory = mergedHist.slice(0, 50);
                     }
+                    if (Array.isArray(data.waterQuickOptions) && data.waterQuickOptions.length > 0) {
+                        settings.waterQuickOptions = data.waterQuickOptions;
+                    }
 
                     if (data.goals) {
                         if (data.goals.goalCalories !== undefined) settings.goalCalories = Number(data.goals.goalCalories);
@@ -3608,6 +3864,7 @@
                     persistSettings();
 
                     await StorageDB.replaceAll(records, dailyStatusMap, workouts);
+                    renderWaterQuickButtons();
                     renderExerciseHistoryDropdown();
                     renderDailyStatusBadges();
                     renderWorkouts();
@@ -4467,6 +4724,7 @@
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     resolveConfirmDialog(false);
+                    closeWaterPresetsModal();
                     closeQuickAddModal();
                     closeAiSettingsModal();
                     closeGoalSettingsModal();
@@ -4511,6 +4769,7 @@
 
             setupDragDropAndPaste();
             loadStatusInputsForDate(today);
+            renderWaterQuickButtons();
             renderExerciseHistoryDropdown();
             renderDailyStatusBadges();
             renderWorkouts();
