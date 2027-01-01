@@ -2278,8 +2278,18 @@
         // ============================================================
         // 5b. Vercel Backend & Google Sign-In Authentication
         // ============================================================
+        function hasLocalPersonalApiKey() {
+            return Boolean(settings.apiKey && settings.apiKey.trim().length > 10);
+        }
+
         function useServerAiBackend() {
-            return Boolean(backendConfig.backendMode && settings.aiSourceMode !== 'personal');
+            if (!backendConfig.backendMode) return false;
+            if (settings.aiSourceMode === 'personal') return false;
+            if (settings.aiSourceMode === 'server_forced') return true;
+            // Priority: 1. User's dedicated backend key -> 2. User's own local key -> 3. Shared backend key
+            if (backendConfig.hasUserDedicatedKey) return true;
+            if (hasLocalPersonalApiKey()) return false;
+            return true;
         }
 
         function isModalUsingServerAi() {
@@ -2693,7 +2703,7 @@
         }
 
         function openAiSettingsModal() {
-            modalAiSourceMode = settings.aiSourceMode === 'personal' ? 'personal' : 'server';
+            modalAiSourceMode = useServerAiBackend() ? 'server' : 'personal';
             document.getElementById('settingApiKey').value = settings.apiKey || '';
             document.getElementById('settingApiKey').type = 'password';
 
@@ -2727,6 +2737,9 @@
             settings.apiKey = '';
             settings.resolvedAutoModel = '';
             settings.resolvedAutoKeyTail = '';
+            if (backendConfig.backendMode) {
+                settings.aiSourceMode = 'server';
+            }
             cachedAutoModelsList = null;
             cachedAutoModelsKeyTail = '';
             document.getElementById('settingApiKey').value = '';
@@ -2752,7 +2765,7 @@
                 return;
             }
             if (backendConfig.backendMode) {
-                settings.aiSourceMode = modalAiSourceMode === 'personal' ? 'personal' : 'server';
+                settings.aiSourceMode = modalAiSourceMode === 'personal' ? 'personal' : 'server_forced';
             }
             const usingServer = useServerAiBackend();
             if (!usingServer) {
@@ -2775,9 +2788,9 @@
                 ? (settings.resolvedAutoModel ? `自動模式（${settings.resolvedAutoModel}）` : '自動挑選最佳模型')
                 : settings.model;
             const modeNote = usingServer
-                ? ' · 雲端共用安全 AI'
+                ? (backendConfig.hasUserDedicatedKey ? ' · 個人專屬後端 Key' : ' · 雲端共用安全 AI')
                 : (backendConfig.backendMode
-                    ? (settings.apiKeySessionOnly ? ' · 個人 Key（僅本次分頁）' : ' · 個人 Key 模式')
+                    ? (settings.apiKeySessionOnly ? ' · 個人本機 Key（僅本次分頁）' : ' · 個人本機 Key 模式')
                     : (settings.apiKeySessionOnly ? ' · 僅本次分頁有效' : ''));
             showToast(`AI 設定已儲存！（${label}${modeNote}）`, 'success');
         }
