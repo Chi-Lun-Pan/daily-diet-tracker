@@ -108,32 +108,28 @@
         </header>
 
         <!-- ==================== PAGE 1: HOME ==================== -->
-        <div id="appPageHome">
+        <div id="appPageHome" class="space-y-4">
 
-        <!-- Daily Dashboard Summary -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 mb-6">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div class="flex items-center gap-2">
-                    <h2 class="text-base font-bold text-slate-800">📈 單日營養與狀態總覽</h2>
-                    <span id="dashboardWeekday" class="text-xs font-medium bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md"></span>
-                    <button type="button" onclick="openGoalSettingsModal()" class="text-[11px] font-medium text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 px-2 py-0.5 rounded-md transition" title="自訂每日目標">🎯 調整目標</button>
-                </div>
-                <div class="flex items-center gap-2 relative" id="dashboardCalendarWrapper">
-                    <button type="button" onclick="shiftDashboardDate(-1)" class="px-2.5 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition" title="前一天">◀</button>
+        <!-- Compact Date Bar + 3-Tab Sub-Navigation (Nutrition / Workout / Hydration) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 sm:p-4 space-y-3">
+            <!-- Date Picker Row -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 relative" id="dashboardCalendarWrapper">
+                    <button type="button" onclick="shiftDashboardDate(-1)" class="w-8 h-8 flex items-center justify-center text-xs font-bold bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 rounded-xl transition" title="前一天">◀</button>
                     <input type="hidden" id="dashboardDate">
-                    <button type="button" id="dashboardCalendarBtn" onclick="toggleDashboardCalendar(event)" class="px-3.5 py-1.5 border border-slate-300 hover:border-emerald-500 bg-white rounded-lg text-sm font-semibold text-slate-700 flex items-center gap-2 transition shadow-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" title="開啟行事曆選擇日期">
+                    <button type="button" id="dashboardCalendarBtn" onclick="toggleDashboardCalendar(event)" class="px-3 py-1.5 border border-slate-300 hover:border-emerald-500 bg-white rounded-xl text-sm font-bold text-slate-800 flex items-center gap-1.5 transition shadow-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" title="開啟行事曆選擇日期">
                         <span>📅</span>
                         <span id="dashboardDateLabel">----/--/--</span>
                         <span class="text-slate-400 text-xs">▾</span>
                     </button>
-                    <button type="button" onclick="shiftDashboardDate(1)" class="px-2.5 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition" title="後一天">▶</button>
-                    <button type="button" onclick="jumpDashboardToday()" class="px-2.5 py-1.5 text-xs font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg transition">今天</button>
+                    <button type="button" onclick="shiftDashboardDate(1)" class="w-8 h-8 flex items-center justify-center text-xs font-bold bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 rounded-xl transition" title="後一天">▶</button>
+                    <button type="button" onclick="jumpDashboardToday()" class="px-2.5 py-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 rounded-xl transition">今天</button>
 
                     <!-- Mobile Calendar Backdrop -->
                     <div id="dashboardCalendarBackdrop" onclick="closeDashboardCalendar()" class="hidden sm:hidden fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm"></div>
 
                     <!-- Interactive Monthly Calendar Popover (Centered on mobile, dropdown on desktop) -->
-                    <div id="dashboardCalendarPopover" class="hidden fixed sm:absolute inset-x-4 sm:inset-x-auto top-20 sm:top-full sm:right-0 sm:mt-2 mx-auto sm:mx-0 z-40 max-w-sm sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 select-none">
+                    <div id="dashboardCalendarPopover" class="hidden fixed sm:absolute inset-x-4 sm:inset-x-auto top-20 sm:top-full sm:left-0 sm:mt-2 mx-auto sm:mx-0 z-40 max-w-sm sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 select-none">
                         <div class="flex items-center justify-between mb-3">
                             <button type="button" onclick="shiftCalendarMonth(-1)" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-600 font-bold transition" title="上個月">◀</button>
                             <div class="flex items-center gap-1.5">
@@ -156,266 +152,313 @@
                         </div>
                     </div>
                 </div>
+                <div class="flex items-center gap-1.5">
+                    <span id="dashboardWeekday" class="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg"></span>
+                    <button type="button" onclick="openGoalSettingsModal()" class="text-xs font-medium text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 px-2 py-1 rounded-lg transition" title="自訂每日目標">🎯 目標</button>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <!-- Calories Card -->
-                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
-                    <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                        <span>🔥 當日熱量</span>
-                        <span id="dashCalGoalText">目標 2000 kcal</span>
+            <!-- 3 Interactive Sub-Tabs with Live Summary Values -->
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                <button type="button" id="homeSubTabNutrition" onclick="switchHomeSubTab('nutrition')" class="py-2 px-1.5 rounded-xl bg-white text-emerald-700 shadow-sm font-bold transition active:scale-95 flex flex-col items-center justify-center gap-0.5">
+                    <span class="text-xs sm:text-sm leading-tight">🍽️ 營養飲食</span>
+                    <span id="homeTabCalBadge" class="text-[10px] sm:text-[11px] font-semibold text-emerald-600 leading-tight">0 kcal</span>
+                </button>
+                <button type="button" id="homeSubTabWorkout" onclick="switchHomeSubTab('workout')" class="py-2 px-1.5 rounded-xl text-slate-600 hover:text-slate-800 font-semibold transition active:scale-95 flex flex-col items-center justify-center gap-0.5">
+                    <span class="text-xs sm:text-sm leading-tight">🏃 運動消耗</span>
+                    <span id="homeTabBurnBadge" class="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight">0 kcal</span>
+                </button>
+                <button type="button" id="homeSubTabHydration" onclick="switchHomeSubTab('hydration')" class="py-2 px-1.5 rounded-xl text-slate-600 hover:text-slate-800 font-semibold transition active:scale-95 flex flex-col items-center justify-center gap-0.5">
+                    <span class="text-xs sm:text-sm leading-tight">💧 喝水排便</span>
+                    <span id="homeTabWaterBadge" class="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight">0ml · 0次</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== HOME SUB-TAB 1: NUTRITION & MEALS ==================== -->
+        <div id="homePanelNutrition" class="space-y-4">
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <!-- Calories Card -->
+                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span>🔥 當日攝取熱量</span>
+                            <span id="dashCalGoalText">目標 2000 kcal</span>
+                        </div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="dashCalVal" class="text-2xl font-bold text-slate-800">0</span>
+                            <span class="text-xs text-slate-500">kcal</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2 mt-2.5 overflow-hidden">
+                            <div id="dashCalBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
                     </div>
-                    <div class="flex items-baseline gap-1.5">
-                        <span id="dashCalVal" class="text-2xl font-bold text-slate-800">0</span>
-                        <span class="text-xs text-slate-500">kcal</span>
+
+                    <!-- Macros Card -->
+                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+                            <span>🥗 三大營養素</span>
+                            <span id="dashMealCount" class="text-emerald-700 font-medium">0 餐</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 text-center">
+                            <div class="bg-white rounded-lg py-1.5 px-1 border border-slate-200/60">
+                                <div class="text-[11px] text-blue-600 font-medium">蛋白質</div>
+                                <div class="text-sm font-bold text-slate-800"><span id="dashProteinVal">0</span><span class="text-[10px] font-normal text-slate-400">/<span id="dashProteinGoal">120</span>g</span></div>
+                                <div class="w-full bg-slate-100 rounded-full h-1 mt-1 overflow-hidden">
+                                    <div id="dashProteinBar" class="bg-blue-500 h-1 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg py-1.5 px-1 border border-slate-200/60">
+                                <div class="text-[11px] text-amber-600 font-medium">脂肪</div>
+                                <div class="text-sm font-bold text-slate-800"><span id="dashFatVal">0</span><span class="text-[10px] font-normal text-slate-400">/<span id="dashFatGoal">60</span>g</span></div>
+                                <div class="w-full bg-slate-100 rounded-full h-1 mt-1 overflow-hidden">
+                                    <div id="dashFatBar" class="bg-amber-400 h-1 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg py-1.5 px-1 border border-slate-200/60">
+                                <div class="text-[11px] text-emerald-600 font-medium">碳水</div>
+                                <div class="text-sm font-bold text-slate-800"><span id="dashCarbsVal">0</span><span class="text-[10px] font-normal text-slate-400">/<span id="dashCarbsGoal">220</span>g</span></div>
+                                <div class="w-full bg-slate-100 rounded-full h-1 mt-1 overflow-hidden">
+                                    <div id="dashCarbsBar" class="bg-emerald-500 h-1 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Macro Ratio Bar -->
+                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 flex overflow-hidden" id="macroRatioBar" title="蛋白質(藍) / 脂肪(橘) / 碳水(綠) 熱量佔比">
+                            <div id="barProtein" class="bg-blue-500 h-full transition-all duration-300" style="width: 0%"></div>
+                            <div id="barFat" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
+                            <div id="barCarbs" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
                     </div>
-                    <div class="w-full bg-slate-200 rounded-full h-2 mt-2.5 overflow-hidden">
-                        <div id="dashCalBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </section>
+
+            <!-- Diet Records List with Filter, Sort, Grouping & Inline Edit -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800">🍽️ 飲食紀錄清單與微調</h2>
+                        <span class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
+                            顯示 <span id="visibleCount">0</span> / <span id="recordCount">0</span> 筆
+                        </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openQuickAddModal('meal')" class="text-xs bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 border border-emerald-200 font-semibold px-3 py-1.5 rounded-xl transition">
+                            ＋ 新增餐點
+                        </button>
+                        <button id="batchAnalyzeBtn" onclick="batchAnalyzePending()" class="hidden text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold px-3 py-1.5 rounded-xl transition">
+                            ✨ 批次 AI 辨識未分析照片 (<span id="pendingAnalyzeCount">0</span>)
+                        </button>
+                        <button onclick="clearAll()" class="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 font-medium px-2.5 py-1.5 rounded-xl transition">
+                            🗑️ 清空
+                        </button>
                     </div>
                 </div>
 
-                <!-- Macros Card -->
-                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
-                    <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-                        <span>🥗 三大營養素</span>
-                        <span id="dashMealCount" class="text-emerald-700 font-medium">0 餐</span>
+                <!-- Filter & Sort Bar -->
+                <div class="flex flex-wrap gap-2 items-center bg-slate-50 p-3 rounded-xl border border-slate-200/70 mb-4 text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <label class="text-slate-500 font-medium">範圍：</label>
+                        <select id="filterDateRange" onchange="onFilterDateRangeChange()" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700">
+                            <option value="all">全部日期</option>
+                            <option value="today">今天</option>
+                            <option value="7days">近 7 天</option>
+                            <option value="30days">近 30 天</option>
+                            <option value="specific">指定單日</option>
+                        </select>
+                        <input type="date" id="filterSpecificDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="renderRecords()" class="hidden px-2 py-1 border border-slate-300 rounded-lg bg-white text-slate-700 cursor-pointer">
                     </div>
-                    <div class="grid grid-cols-3 gap-1.5 text-center">
-                        <div class="bg-white rounded-lg py-1.5 px-1 border border-slate-200/60">
-                            <div class="text-[11px] text-blue-600 font-medium">蛋白質</div>
-                            <div class="text-sm font-bold text-slate-800"><span id="dashProteinVal">0</span><span class="text-[10px] font-normal text-slate-400">/<span id="dashProteinGoal">120</span>g</span></div>
-                            <div class="w-full bg-slate-100 rounded-full h-1 mt-1 overflow-hidden">
-                                <div id="dashProteinBar" class="bg-blue-500 h-1 rounded-full transition-all duration-300" style="width: 0%"></div>
-                            </div>
-                        </div>
-                        <div class="bg-white rounded-lg py-1.5 px-1 border border-slate-200/60">
-                            <div class="text-[11px] text-amber-600 font-medium">脂肪</div>
-                            <div class="text-sm font-bold text-slate-800"><span id="dashFatVal">0</span><span class="text-[10px] font-normal text-slate-400">/<span id="dashFatGoal">60</span>g</span></div>
-                            <div class="w-full bg-slate-100 rounded-full h-1 mt-1 overflow-hidden">
-                                <div id="dashFatBar" class="bg-amber-400 h-1 rounded-full transition-all duration-300" style="width: 0%"></div>
-                            </div>
-                        </div>
-                        <div class="bg-white rounded-lg py-1.5 px-1 border border-slate-200/60">
-                            <div class="text-[11px] text-emerald-600 font-medium">碳水</div>
-                            <div class="text-sm font-bold text-slate-800"><span id="dashCarbsVal">0</span><span class="text-[10px] font-normal text-slate-400">/<span id="dashCarbsGoal">220</span>g</span></div>
-                            <div class="w-full bg-slate-100 rounded-full h-1 mt-1 overflow-hidden">
-                                <div id="dashCarbsBar" class="bg-emerald-500 h-1 rounded-full transition-all duration-300" style="width: 0%"></div>
-                            </div>
-                        </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <label class="text-slate-500 font-medium">餐別：</label>
+                        <select id="filterMealType" onchange="renderRecords()" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700">
+                            <option value="all">全部餐別</option>
+                            <option value="早餐">早餐</option>
+                            <option value="午餐">午餐</option>
+                            <option value="晚餐">晚餐</option>
+                            <option value="點心／其他">點心／其他</option>
+                        </select>
                     </div>
-                    <!-- Macro Ratio Bar -->
-                    <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 flex overflow-hidden" id="macroRatioBar" title="蛋白質(藍) / 脂肪(橘) / 碳水(綠) 熱量佔比">
-                        <div id="barProtein" class="bg-blue-500 h-full transition-all duration-300" style="width: 0%"></div>
-                        <div id="barFat" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
-                        <div id="barCarbs" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+
+                    <div class="flex items-center gap-1.5">
+                        <label class="text-slate-500 font-medium">排序：</label>
+                        <select id="sortOrder" onchange="renderRecords()" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700">
+                            <option value="desc">新到舊</option>
+                            <option value="asc">舊到新</option>
+                        </select>
+                    </div>
+
+                    <div class="flex-grow min-w-[140px]">
+                        <input type="text" id="filterSearch" oninput="renderRecords()" placeholder="🔍 搜尋食物名稱或備註..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
                 </div>
 
-                <!-- Water Card -->
-                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
-                    <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                        <span>💧 當日喝水量</span>
-                        <div class="flex items-center gap-1.5">
-                            <span id="dashWaterGoalText">目標 2500 ml</span>
-                            <button type="button" onclick="openWaterPresetsModal()" class="text-[11px] text-sky-600 hover:text-sky-800 hover:bg-sky-100 px-1.5 py-0.5 rounded transition" title="自訂喝水 ml 快捷按鈕">⚙️</button>
+                <!-- Grouped Records Container -->
+                <div id="recordsContainer" class="space-y-6">
+                    <p id="emptyState" class="text-center text-slate-400 py-10">尚無餐點記錄，請點擊下方中央「＋」按鈕開始記錄。</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== HOME SUB-TAB 2: WORKOUT ==================== -->
+        <div id="homePanelWorkout" class="hidden space-y-4">
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+                <!-- Daily Exercise & Goal Achievement Banner -->
+                <div id="dashWorkoutCard" class="rounded-xl p-4 border border-orange-200/80 bg-gradient-to-r from-orange-50/70 via-amber-50/40 to-emerald-50/50">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-bold text-slate-800">🏃 當日運動消耗與達標提醒</span>
+                            <span id="dashWorkoutBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">尚未達標</span>
+                        </div>
+                        <div class="text-xs text-slate-600 bg-white/80 px-2.5 py-1 rounded-lg border border-slate-200/80">
+                            淨熱量：<strong id="dashNetCalVal" class="text-slate-800">0</strong> kcal
+                            <span class="text-slate-400">（攝取 <span id="dashNetInVal">0</span> − 消耗 <span id="dashNetBurnVal">0</span>）</span>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <div>
-                            <span id="dashWaterVal" class="text-2xl font-bold text-sky-600">0</span>
-                            <span class="text-xs text-slate-500">ml</span>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <!-- Burned Calories -->
+                        <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
+                            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                                <span>🔥 運動消耗</span>
+                                <span id="dashBurnGoalText">目標 300 kcal</span>
+                            </div>
+                            <div class="flex items-baseline gap-1">
+                                <span id="dashBurnVal" class="text-xl font-bold text-orange-600">0</span>
+                                <span class="text-xs text-slate-500">kcal</span>
+                                <span id="dashWorkoutCount" class="ml-auto text-[11px] text-slate-400">0 筆</span>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+                                <div id="dashBurnBar" class="bg-orange-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
                         </div>
-                        <div id="dashWaterQuickBtns" class="flex flex-wrap gap-1 justify-end">
+
+                        <!-- Exercise Duration -->
+                        <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
+                            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                                <span>⏱️ 運動時長</span>
+                                <span id="dashMinGoalText">目標 30 分鐘</span>
+                            </div>
+                            <div class="flex items-baseline gap-1">
+                                <span id="dashMinVal" class="text-xl font-bold text-indigo-600">0</span>
+                                <span class="text-xs text-slate-500">分鐘</span>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+                                <div id="dashMinBar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Steps -->
+                        <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
+                            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                                <span>👟 當日步數</span>
+                                <span id="dashStepsGoalText">目標 8,000 步</span>
+                            </div>
+                            <div class="flex items-baseline gap-1">
+                                <span id="dashStepsVal" class="text-xl font-bold text-teal-600">0</span>
+                                <span class="text-xs text-slate-500">步</span>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+                                <div id="dashStepsBar" class="bg-teal-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="dashWorkoutReminder" class="mt-2.5 text-xs text-amber-800 font-medium">
+                        💪 今日尚未記錄運動，開始動一動吧！
+                    </div>
+                </div>
+            </section>
+
+            <!-- Workout Records List -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 border-l-4 border-l-orange-500">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800">🏃 運動紀錄清單</h2>
+                        <span class="text-xs font-semibold bg-orange-50 text-orange-700 px-2.5 py-0.5 rounded-full">
+                            共 <span id="workoutTotalCount">0</span> 筆
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                            <button type="button" id="workoutFilterDayBtn" onclick="setWorkoutViewMode('selectedDate')" class="px-2.5 py-1 rounded-md bg-white text-orange-700 font-semibold shadow-sm transition">總覽當日</button>
+                            <button type="button" id="workoutFilterAllBtn" onclick="setWorkoutViewMode('all')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-800 transition">全部日期</button>
+                        </div>
+                        <button type="button" onclick="openQuickAddModal('workout')" class="text-xs bg-orange-50 hover:bg-orange-100 active:scale-95 text-orange-700 border border-orange-200 font-semibold px-3 py-1.5 rounded-xl transition">
+                            ＋ 新增運動
+                        </button>
+                    </div>
+                </div>
+
+                <div id="workoutsContainer" class="space-y-2.5">
+                    <p class="text-center text-slate-400 text-sm py-5">此日尚無運動紀錄，可點擊下方中央「＋」按鈕加入。</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== HOME SUB-TAB 3: HYDRATION & POOP ==================== -->
+        <div id="homePanelHydration" class="hidden space-y-4">
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <!-- Water Card -->
+                    <div class="bg-sky-50/70 rounded-2xl p-4 sm:p-5 border border-sky-200/80 space-y-3">
+                        <div class="flex items-center justify-between text-xs text-slate-600">
+                            <span class="font-bold text-sky-900 text-sm">💧 當日喝水量</span>
+                            <div class="flex items-center gap-1.5">
+                                <span id="dashWaterGoalText" class="text-sky-700 font-medium">目標 2500 ml</span>
+                                <button type="button" onclick="openWaterPresetsModal()" class="text-xs bg-white hover:bg-sky-100 active:scale-95 text-sky-700 border border-sky-200 font-semibold px-2 py-1 rounded-lg transition" title="自訂喝水 ml 快捷按鈕">⚙️ 自訂 ml</button>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div>
+                                <span id="dashWaterVal" class="text-3xl font-bold text-sky-600">0</span>
+                                <span class="text-xs text-slate-500 ml-1">ml</span>
+                            </div>
+                            <button type="button" onclick="quickAddWater(-100)" class="text-xs bg-white hover:bg-slate-100 active:scale-95 text-slate-600 border border-slate-200 font-semibold px-2.5 py-1 rounded-lg transition">-100ml</button>
+                        </div>
+                        <div class="w-full bg-white rounded-full h-2.5 overflow-hidden border border-sky-100">
+                            <div id="dashWaterBar" class="bg-sky-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div id="dashWaterQuickBtns" class="flex flex-wrap gap-2 pt-1">
                             <!-- Dynamically rendered from settings.waterQuickOptions -->
                         </div>
                     </div>
-                    <div class="w-full bg-slate-200 rounded-full h-2 mt-2.5 overflow-hidden">
-                        <div id="dashWaterBar" class="bg-sky-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                </div>
 
-                <!-- Poop Card -->
-                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70 flex flex-col justify-between">
-                    <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                        <span>🚽 當日排便次數</span>
-                        <div class="flex items-center gap-1.5">
-                            <span id="dashPoopGoalText">目標 1 次</span>
-                            <span id="dashStatusSavedBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-500">未設定</span>
+                    <!-- Poop Card -->
+                    <div class="bg-amber-50/70 rounded-2xl p-4 sm:p-5 border border-amber-200/80 flex flex-col justify-between space-y-3">
+                        <div class="flex items-center justify-between text-xs text-slate-600">
+                            <span class="font-bold text-amber-900 text-sm">🚽 當日排便次數</span>
+                            <div class="flex items-center gap-1.5">
+                                <span id="dashPoopGoalText" class="text-amber-800 font-medium">目標 1 次</span>
+                                <span id="dashStatusSavedBadge" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 font-medium">未設定</span>
+                            </div>
                         </div>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <span id="dashPoopVal" class="text-2xl font-bold text-amber-700">0</span>
-                            <span class="text-xs text-slate-500">次</span>
+                        <div class="flex items-center justify-between py-2">
+                            <div>
+                                <span id="dashPoopVal" class="text-3xl font-bold text-amber-700">0</span>
+                                <span class="text-xs text-slate-500 ml-1">次</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <button type="button" onclick="quickAdjustPoop(-1)" class="w-11 h-11 rounded-xl bg-white hover:bg-slate-100 active:scale-95 border border-amber-200 text-slate-700 font-bold text-xl shadow-sm transition">−</button>
+                                <button type="button" onclick="quickAdjustPoop(1)" class="w-11 h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold text-xl shadow-sm transition">＋</button>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="quickAdjustPoop(-1)" class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm transition">-</button>
-                            <button onclick="quickAdjustPoop(1)" class="w-7 h-7 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-sm transition">+</button>
-                        </div>
-                    </div>
-                    <div class="w-full bg-slate-200 rounded-full h-2 mt-2.5 overflow-hidden">
-                        <div id="dashPoopBar" class="bg-amber-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Daily Exercise & Goal Achievement Banner -->
-            <div id="dashWorkoutCard" class="mt-3.5 rounded-xl p-4 border border-orange-200/80 bg-gradient-to-r from-orange-50/70 via-amber-50/40 to-emerald-50/50">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm font-bold text-slate-800">🏃 當日運動消耗與達標提醒</span>
-                        <span id="dashWorkoutBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">尚未達標</span>
-                    </div>
-                    <div class="text-xs text-slate-600 bg-white/80 px-2.5 py-1 rounded-lg border border-slate-200/80">
-                        淨熱量：<strong id="dashNetCalVal" class="text-slate-800">0</strong> kcal
-                        <span class="text-slate-400">（攝取 <span id="dashNetInVal">0</span> − 消耗 <span id="dashNetBurnVal">0</span>）</span>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <!-- Burned Calories -->
-                    <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
-                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                            <span>🔥 運動消耗</span>
-                            <span id="dashBurnGoalText">目標 300 kcal</span>
-                        </div>
-                        <div class="flex items-baseline gap-1">
-                            <span id="dashBurnVal" class="text-xl font-bold text-orange-600">0</span>
-                            <span class="text-xs text-slate-500">kcal</span>
-                            <span id="dashWorkoutCount" class="ml-auto text-[11px] text-slate-400">0 筆</span>
-                        </div>
-                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
-                            <div id="dashBurnBar" class="bg-orange-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
-                        </div>
-                    </div>
-
-                    <!-- Exercise Duration -->
-                    <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
-                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                            <span>⏱️ 運動時長</span>
-                            <span id="dashMinGoalText">目標 30 分鐘</span>
-                        </div>
-                        <div class="flex items-baseline gap-1">
-                            <span id="dashMinVal" class="text-xl font-bold text-indigo-600">0</span>
-                            <span class="text-xs text-slate-500">分鐘</span>
-                        </div>
-                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
-                            <div id="dashMinBar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
-                        </div>
-                    </div>
-
-                    <!-- Steps -->
-                    <div class="bg-white/90 rounded-lg p-3 border border-orange-100">
-                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                            <span>👟 當日步數</span>
-                            <span id="dashStepsGoalText">目標 8,000 步</span>
-                        </div>
-                        <div class="flex items-baseline gap-1">
-                            <span id="dashStepsVal" class="text-xl font-bold text-teal-600">0</span>
-                            <span class="text-xs text-slate-500">步</span>
-                        </div>
-                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
-                            <div id="dashStepsBar" class="bg-teal-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        <div class="w-full bg-white rounded-full h-2.5 overflow-hidden border border-amber-100">
+                            <div id="dashPoopBar" class="bg-amber-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <div id="dashWorkoutReminder" class="mt-2.5 text-xs text-amber-800 font-medium">
-                    💪 今日尚未記錄運動，開始動一動吧！
+            <!-- Recent Daily Status History -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-slate-800">📋 近期喝水與排便紀錄（點擊可切換日期）</h3>
+                    <button type="button" onclick="openQuickAddModal('status', false)" class="text-xs bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold px-2.5 py-1 rounded-lg transition">手動微調</button>
                 </div>
-            </div>
-        </section>
-
-        <!-- Section 1 (Main View): Workout Records List -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6 border-l-4 border-l-orange-500">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div class="flex items-center gap-2">
-                    <h2 class="text-base sm:text-lg font-bold text-slate-800">🏃 運動紀錄清單</h2>
-                    <span class="text-xs font-semibold bg-orange-50 text-orange-700 px-2.5 py-0.5 rounded-full">
-                        共 <span id="workoutTotalCount">0</span> 筆
-                    </span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
-                        <button type="button" id="workoutFilterDayBtn" onclick="setWorkoutViewMode('selectedDate')" class="px-2.5 py-1 rounded-md bg-white text-orange-700 font-semibold shadow-sm transition">總覽當日</button>
-                        <button type="button" id="workoutFilterAllBtn" onclick="setWorkoutViewMode('all')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-800 transition">全部日期</button>
-                    </div>
-                    <button type="button" onclick="openQuickAddModal('workout')" class="text-xs bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-semibold px-2.5 py-1 rounded-lg transition">
-                        ＋ 新增
-                    </button>
-                </div>
-            </div>
-
-            <div id="workoutsContainer" class="space-y-2.5">
-                <p class="text-center text-slate-400 text-sm py-5">此日尚無運動紀錄，可點擊下方「＋ 新增當日紀錄」加入。</p>
-            </div>
-        </section>
-
-        <!-- Section 2 (Main View): Diet Records List with Filter, Sort, Grouping & Inline Edit -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <div class="flex items-center gap-2.5">
-                    <h2 class="text-base sm:text-lg font-bold text-slate-800">🍽️ 飲食紀錄清單與微調</h2>
-                    <span class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
-                        顯示 <span id="visibleCount">0</span> / <span id="recordCount">0</span> 筆
-                    </span>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="openQuickAddModal('meal')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold px-2.5 py-1.5 rounded-lg transition">
-                        ＋ 新增餐點
-                    </button>
-                    <button id="batchAnalyzeBtn" onclick="batchAnalyzePending()" class="hidden text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold px-3 py-1.5 rounded-lg transition">
-                        ✨ 批次 AI 辨識未分析照片 (<span id="pendingAnalyzeCount">0</span>)
-                    </button>
-                    <button onclick="clearAll()" class="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 font-medium px-2.5 py-1.5 rounded-lg transition">
-                        🗑️ 清空全部
-                    </button>
-                </div>
-            </div>
-
-            <!-- Filter & Sort Bar -->
-            <div class="flex flex-wrap gap-2.5 items-center bg-slate-50 p-3 rounded-xl border border-slate-200/70 mb-5 text-xs">
-                <div class="flex items-center gap-1.5">
-                    <label class="text-slate-500 font-medium">日期範圍：</label>
-                    <select id="filterDateRange" onchange="onFilterDateRangeChange()" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700">
-                        <option value="all">全部日期</option>
-                        <option value="today">今天</option>
-                        <option value="7days">近 7 天</option>
-                        <option value="30days">近 30 天</option>
-                        <option value="specific">指定單日</option>
-                    </select>
-                    <input type="date" id="filterSpecificDate" onclick="try{this.showPicker&&this.showPicker()}catch{}" onchange="renderRecords()" class="hidden px-2 py-1 border border-slate-300 rounded-lg bg-white text-slate-700 cursor-pointer">
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <label class="text-slate-500 font-medium">餐別：</label>
-                    <select id="filterMealType" onchange="renderRecords()" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700">
-                        <option value="all">全部餐別</option>
-                        <option value="早餐">早餐</option>
-                        <option value="午餐">午餐</option>
-                        <option value="晚餐">晚餐</option>
-                        <option value="點心／其他">點心／其他</option>
-                    </select>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <label class="text-slate-500 font-medium">排序：</label>
-                    <select id="sortOrder" onchange="renderRecords()" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700">
-                        <option value="desc">日期新到舊</option>
-                        <option value="asc">日期舊到新</option>
-                    </select>
-                </div>
-
-                <div class="flex-grow min-w-[150px]">
-                    <input type="text" id="filterSearch" oninput="renderRecords()" placeholder="🔍 搜尋食物名稱或備註..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-            </div>
-
-            <!-- Grouped Records Container -->
-            <div id="recordsContainer" class="space-y-6">
-                <p id="emptyState" class="text-center text-slate-400 py-10">尚無餐點記錄，請點擊下方「＋ 新增當日紀錄」按鈕開始記錄。</p>
-            </div>
-        </section>
+                <div id="homeHydrationHistoryList" class="flex flex-wrap gap-2"></div>
+            </section>
+        </div>
 
         <!-- Action Footer -->
         <div id="actionFooter" class="hidden flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -1920,8 +1963,8 @@
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.onclick = () => quickAddWater(ml);
-                    btn.className = 'text-[11px] bg-sky-100 hover:bg-sky-200 text-sky-700 font-semibold px-2 py-1 rounded-md transition';
-                    btn.textContent = `+${ml}`;
+                    btn.className = 'text-xs bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-semibold px-3.5 py-2 rounded-xl shadow-sm transition';
+                    btn.textContent = `+${ml} ml`;
                     dashWrap.appendChild(btn);
                 });
             }
@@ -3759,25 +3802,29 @@
         }
 
         function renderDailyStatusBadges() {
-            const container = document.getElementById('dailyStatusList');
-            container.innerHTML = '';
+            const targets = [
+                document.getElementById('dailyStatusList'),
+                document.getElementById('homeHydrationHistoryList')
+            ].filter(Boolean);
 
             const dates = Object.keys(dailyStatusMap).sort().reverse();
-            if (dates.length === 0) {
-                container.innerHTML = '<span class="text-xs text-slate-400">尚未設定任何日期的喝水與排便紀錄</span>';
-                return;
-            }
-
-            dates.forEach(d => {
-                const st = dailyStatusMap[d];
-                const badge = document.createElement('div');
-                badge.onclick = () => selectDateFromBadge(d);
-                badge.className = 'cursor-pointer bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-xs px-3 py-1.5 rounded-lg flex items-center gap-2 transition';
-                badge.innerHTML = `
-                    <span><strong>📅 ${escapeHtml(d)} (${getWeekdayZh(d)})</strong>：💧 ${st.water}ml ｜ 🚽 ${st.poop}次</span>
-                    <button onclick="deleteDailyStatus('${escapeHtml(d)}', event)" class="text-red-500 hover:text-red-700 font-bold ml-1 px-1" title="刪除此日狀態">&times;</button>
-                `;
-                container.appendChild(badge);
+            targets.forEach(container => {
+                container.innerHTML = '';
+                if (dates.length === 0) {
+                    container.innerHTML = '<span class="text-xs text-slate-400">尚未設定任何日期的喝水與排便紀錄</span>';
+                    return;
+                }
+                dates.forEach(d => {
+                    const st = dailyStatusMap[d];
+                    const badge = document.createElement('div');
+                    badge.onclick = () => selectDateFromBadge(d);
+                    badge.className = 'cursor-pointer bg-sky-50 hover:bg-sky-100 active:scale-95 border border-sky-200 text-sky-900 text-xs px-3 py-1.5 rounded-xl flex items-center gap-2 transition';
+                    badge.innerHTML = `
+                        <span><strong>📅 ${escapeHtml(d)} (${getWeekdayZh(d)})</strong>：💧 ${st.water}ml ｜ 🚽 ${st.poop}次</span>
+                        <button onclick="deleteDailyStatus('${escapeHtml(d)}', event)" class="text-red-500 hover:text-red-700 font-bold ml-1 px-1" title="刪除此日狀態">&times;</button>
+                    `;
+                    container.appendChild(badge);
+                });
             });
         }
 
@@ -3893,26 +3940,38 @@
             const wBadge = document.getElementById('dashWorkoutBadge');
             const wReminder = document.getElementById('dashWorkoutReminder');
 
+            // Update live badges inside Home 3-tab switcher
+            const tabCalBadge = document.getElementById('homeTabCalBadge');
+            const tabBurnBadge = document.getElementById('homeTabBurnBadge');
+            const tabWaterBadge = document.getElementById('homeTabWaterBadge');
+            if (tabCalBadge) tabCalBadge.textContent = `${totalCal.toLocaleString()} kcal`;
+            if (tabBurnBadge) {
+                tabBurnBadge.textContent = wEval.achieved && wEval.hasAnyGoal
+                    ? `${wEval.totalBurn} kcal ⭐`
+                    : `${wEval.totalBurn} kcal`;
+            }
+            if (tabWaterBadge) tabWaterBadge.textContent = `${water}ml · ${poop}次`;
+
             if (!wEval.hasAnyGoal) {
-                wCard.className = 'mt-3.5 rounded-xl p-4 border border-slate-200 bg-slate-50/80';
+                wCard.className = 'rounded-xl p-4 border border-slate-200 bg-slate-50/80';
                 wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600';
                 wBadge.textContent = '未設運動目標';
                 wReminder.className = 'mt-2.5 text-xs text-slate-500 font-medium';
-                wReminder.textContent = '可點右上角「🎯 目標設定」開啟每日運動消耗、時長與步數目標。';
+                wReminder.textContent = '可點上方「🎯 目標」開啟每日運動消耗、時長與步數目標。';
             } else if (wEval.achieved) {
-                wCard.className = 'mt-3.5 rounded-xl p-4 border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-emerald-50/40';
+                wCard.className = 'rounded-xl p-4 border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50/60 to-emerald-50/40';
                 wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-sm';
                 wBadge.textContent = '🎉 今日運動已達標';
                 wReminder.className = 'mt-2.5 text-xs text-emerald-700 font-semibold';
                 wReminder.textContent = `🎉 太棒了！${date} 已完成所有設定的運動目標（消耗 ${wEval.totalBurn} kcal · ${wEval.totalMin} 分鐘 · ${wEval.totalSteps.toLocaleString()} 步）！`;
             } else if (wEval.partial) {
-                wCard.className = 'mt-3.5 rounded-xl p-4 border border-amber-300 bg-gradient-to-r from-amber-50/80 via-orange-50/40 to-emerald-50/40';
+                wCard.className = 'rounded-xl p-4 border border-amber-300 bg-gradient-to-r from-amber-50/80 via-orange-50/40 to-emerald-50/40';
                 wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500 text-white';
                 wBadge.textContent = '🔥 部分達標，加油！';
                 wReminder.className = 'mt-2.5 text-xs text-amber-800 font-medium';
                 wReminder.textContent = `💪 已達成部分目標！距離全數達標：${wEval.missing.join('、')}。`;
             } else {
-                wCard.className = 'mt-3.5 rounded-xl p-4 border border-orange-200/80 bg-gradient-to-r from-orange-50/70 via-amber-50/40 to-slate-50';
+                wCard.className = 'rounded-xl p-4 border border-orange-200/80 bg-gradient-to-r from-orange-50/70 via-amber-50/40 to-slate-50';
                 wBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800';
                 wBadge.textContent = '⏳ 尚未達標';
                 wReminder.className = 'mt-2.5 text-xs text-orange-800 font-medium';
@@ -5906,9 +5965,53 @@
         // 15. Native App Navigation, Full Calendar Page & Settings Hub
         // ============================================================
         let activeAppPage = 'home';
+        let activeHomeSubTab = 'nutrition';
         let calPageYear = new Date().getFullYear();
         let calPageMonth = new Date().getMonth();
         let calPageSelectedDate = '';
+
+        function switchHomeSubTab(tab) {
+            if (!['nutrition', 'workout', 'hydration'].includes(tab)) tab = 'nutrition';
+            activeHomeSubTab = tab;
+
+            const panels = {
+                nutrition: document.getElementById('homePanelNutrition'),
+                workout: document.getElementById('homePanelWorkout'),
+                hydration: document.getElementById('homePanelHydration')
+            };
+            Object.entries(panels).forEach(([key, el]) => {
+                if (el) el.classList.toggle('hidden', key !== tab);
+            });
+
+            const tabConfigs = {
+                nutrition: {
+                    btn: document.getElementById('homeSubTabNutrition'),
+                    badge: document.getElementById('homeTabCalBadge'),
+                    activeBtn: 'py-2 px-1.5 rounded-xl bg-white text-emerald-700 shadow-sm font-bold transition active:scale-95 flex flex-col items-center justify-center gap-0.5',
+                    activeBadge: 'text-[10px] sm:text-[11px] font-semibold text-emerald-600 leading-tight'
+                },
+                workout: {
+                    btn: document.getElementById('homeSubTabWorkout'),
+                    badge: document.getElementById('homeTabBurnBadge'),
+                    activeBtn: 'py-2 px-1.5 rounded-xl bg-white text-orange-700 shadow-sm font-bold transition active:scale-95 flex flex-col items-center justify-center gap-0.5',
+                    activeBadge: 'text-[10px] sm:text-[11px] font-semibold text-orange-600 leading-tight'
+                },
+                hydration: {
+                    btn: document.getElementById('homeSubTabHydration'),
+                    badge: document.getElementById('homeTabWaterBadge'),
+                    activeBtn: 'py-2 px-1.5 rounded-xl bg-white text-sky-700 shadow-sm font-bold transition active:scale-95 flex flex-col items-center justify-center gap-0.5',
+                    activeBadge: 'text-[10px] sm:text-[11px] font-semibold text-sky-600 leading-tight'
+                }
+            };
+            const idleBtn = 'py-2 px-1.5 rounded-xl text-slate-600 hover:text-slate-800 font-semibold transition active:scale-95 flex flex-col items-center justify-center gap-0.5';
+            const idleBadge = 'text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight';
+
+            Object.entries(tabConfigs).forEach(([key, cfg]) => {
+                if (!cfg.btn) return;
+                cfg.btn.className = key === tab ? cfg.activeBtn : idleBtn;
+                if (cfg.badge) cfg.badge.className = key === tab ? cfg.activeBadge : idleBadge;
+            });
+        }
 
         function switchAppPage(page) {
             if (!['home', 'calendar', 'settings'].includes(page)) page = 'home';
@@ -5963,7 +6066,12 @@
             if (activeAppPage === 'calendar' && calPageSelectedDate) {
                 openQuickAddForCalPage('meal');
             } else {
-                openQuickAddModal('meal', true);
+                const defaultTab = activeHomeSubTab === 'workout'
+                    ? 'workout'
+                    : activeHomeSubTab === 'hydration'
+                        ? 'status'
+                        : 'meal';
+                openQuickAddModal(defaultTab, true);
             }
         }
 
