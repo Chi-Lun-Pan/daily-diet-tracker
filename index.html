@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none';">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="飲食紀錄">
@@ -792,12 +794,26 @@
                     <input type="checkbox" id="settingAutoAnalyze" class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500">
                     <span>上傳餐點照片後自動呼叫 AI 估算熱量與營養素</span>
                 </label>
-                <div class="flex flex-wrap items-center gap-2 pt-1">
-                    <button type="button" onclick="testGeminiConnection()" id="testConnBtn" class="px-3.5 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg transition">
-                        🔌 測試 API 連線
-                    </button>
+                <label class="flex items-start gap-2 text-xs text-slate-700 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2.5 cursor-pointer select-none">
+                    <input type="checkbox" id="settingApiKeySessionOnly" class="w-4 h-4 mt-0.5 text-amber-600 rounded border-slate-300 focus:ring-amber-500">
+                    <span>
+                        <strong>🔒 僅本次分頁有效（高安全模式）</strong>：API Key 只存在記憶體／sessionStorage，關閉分頁即自動清除，不寫入硬碟（適合共用或公司電腦）。
+                    </span>
+                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="testGeminiConnection()" id="testConnBtn" class="px-3.5 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg transition">
+                            🔌 測試 API 連線
+                        </button>
+                        <button type="button" onclick="clearSavedApiKey()" class="px-3 py-1.5 text-xs font-medium bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg transition">
+                            🗑️ 清除 Key
+                        </button>
+                    </div>
                     <span id="testConnResult" class="text-xs text-slate-500"></span>
                 </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">
+                    🛡️ 安全建議：建議至 Google Cloud Console 為此 API Key 設定 <strong>HTTP Referrer 網域限制</strong>（僅允許你的網址）與每月預算上限，防止 Key 外洩被盜刷。
+                </p>
             </div>
             <div class="bg-slate-50 px-6 py-3.5 flex justify-end gap-2 border-t border-slate-200">
                 <button onclick="closeAiSettingsModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg transition">取消</button>
@@ -1027,9 +1043,12 @@
         // 1. Constants, State & Local Settings
         // ============================================================
         const SETTINGS_KEY = 'daily_diet_tracker_settings_v2';
+        const SESSION_API_KEY_STORAGE = 'daily_diet_tracker_session_api_key_v1';
         const FALLBACK_RECORDS_KEY = 'daily_diet_tracker_records_fallback_v2';
         const FALLBACK_STATUS_KEY = 'daily_diet_tracker_status_fallback_v2';
         const FALLBACK_WORKOUTS_KEY = 'daily_diet_tracker_workouts_fallback_v2';
+        const MAX_BACKUP_FILE_BYTES = 50 * 1024 * 1024; // 50 MB DoS guard
+        const MAX_IMPORT_ITEMS = 5000;
 
         const DEFAULT_EXERCISE_SUGGESTIONS = ['快走', '超慢跑', '慢跑', '重量訓練', '騎腳踏車', '游泳', '瑜珈／伸展', '跳繩', '羽球'];
         const MEAL_ORDER = { '早餐': 1, '午餐': 2, '晚餐': 3, '點心／其他': 4 };
@@ -1043,6 +1062,7 @@
         let analyzingWorkoutIds = new Set();
         let settings = {
             apiKey: '',
+            apiKeySessionOnly: false,
             model: 'auto',
             resolvedAutoModel: '',
             resolvedAutoKeyTail: '',
@@ -1157,6 +1177,44 @@
 
         function generateId() {
             return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        }
+
+        // Security Sanitization Utilities
+        function sanitizeSafeId(raw) {
+            const s = String(raw || '').trim();
+            return /^[A-Za-z0-9_-]{1,64}$/.test(s) ? s : generateId();
+        }
+
+        function sanitizeSafeDate(raw) {
+            const s = String(raw || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+            const [y, m, d] = s.split('-').map(Number);
+            if (y < 1970 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return '';
+            return s;
+        }
+
+        function sanitizeSafeImageDataUrl(raw) {
+            if (typeof raw !== 'string') return '';
+            const trimmed = raw.trim();
+            if (!trimmed) return '';
+            // Strictly allow base64 raster images only (blocks SVG XSS, quotes, javascript:, external URLs)
+            if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+                return trimmed.replace(/\s+/g, '');
+            }
+            return '';
+        }
+
+        function sanitizeExcelText(val) {
+            const s = String(val ?? '');
+            // Prevent Excel / CSV Formula Injection (CWE-1236)
+            if (/^[=+\-@\t\r]/.test(s)) {
+                return `'${s}`;
+            }
+            return s;
+        }
+
+        function redactApiKey(message) {
+            return String(message || '').replace(/AIza[0-9A-Za-z_-]{20,}/g, '[REDACTED_API_KEY]');
         }
 
         // ============================================================
@@ -1449,13 +1507,27 @@
                         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
                     }
                 }
+                if (settings.apiKeySessionOnly) {
+                    settings.apiKey = sessionStorage.getItem(SESSION_API_KEY_STORAGE) || '';
+                }
             } catch {}
             updateSettingsUI();
         }
 
         function persistSettings() {
             try {
-                localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+                const toStore = { ...settings };
+                if (settings.apiKeySessionOnly) {
+                    if (settings.apiKey) {
+                        sessionStorage.setItem(SESSION_API_KEY_STORAGE, settings.apiKey);
+                    } else {
+                        sessionStorage.removeItem(SESSION_API_KEY_STORAGE);
+                    }
+                    toStore.apiKey = ''; // Never persist API key to disk in session-only mode
+                } else {
+                    sessionStorage.removeItem(SESSION_API_KEY_STORAGE);
+                }
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(toStore));
             } catch {}
             updateSettingsUI();
         }
@@ -1692,9 +1764,26 @@
             }
 
             document.getElementById('settingAutoAnalyze').checked = Boolean(settings.autoAnalyze);
+            const sessChk = document.getElementById('settingApiKeySessionOnly');
+            if (sessChk) sessChk.checked = Boolean(settings.apiKeySessionOnly);
             document.getElementById('testConnResult').textContent = '';
             updateAutoModelHintText();
             document.getElementById('aiSettingsModal').classList.remove('hidden');
+        }
+
+        async function clearSavedApiKey() {
+            const ok = await showConfirmDialog('確定要立即清除儲存在本瀏覽器的 Gemini API Key 嗎？', '清除 API Key', '確定清除', true);
+            if (!ok) return;
+            settings.apiKey = '';
+            settings.resolvedAutoModel = '';
+            settings.resolvedAutoKeyTail = '';
+            cachedAutoModelsList = null;
+            cachedAutoModelsKeyTail = '';
+            document.getElementById('settingApiKey').value = '';
+            try { sessionStorage.removeItem(SESSION_API_KEY_STORAGE); } catch {}
+            persistSettings();
+            updateAutoModelHintText();
+            showToast('已清除本瀏覽器的 Gemini API Key', 'info');
         }
 
         function closeAiSettingsModal() {
@@ -1720,6 +1809,7 @@
                 cachedAutoModelsKeyTail = '';
             }
             settings.apiKey = nextKey;
+            settings.apiKeySessionOnly = Boolean(document.getElementById('settingApiKeySessionOnly')?.checked);
             settings.model = selectedModel;
             settings.autoModelDefaultMigrated = true;
             settings.autoAnalyze = document.getElementById('settingAutoAnalyze').checked;
@@ -1728,7 +1818,8 @@
             const label = settings.model === 'auto'
                 ? (settings.resolvedAutoModel ? `自動模式（${settings.resolvedAutoModel}）` : '自動挑選最佳模型')
                 : settings.model;
-            showToast(`AI 設定已儲存！（${label}）`, 'success');
+            const modeNote = settings.apiKeySessionOnly ? ' · 僅本次分頁有效' : '';
+            showToast(`AI 設定已儲存！（${label}${modeNote}）`, 'success');
         }
 
         function updateMacroCalcHint() {
@@ -1857,6 +1948,19 @@
             return !/(embedding|tts|imagen|aqa|audio|robotics|computer-use|live|veo|learnlm|gemma|med)/i.test(id);
         }
 
+        async function geminiSecureFetch(baseUrl, apiKey, init = {}) {
+            // Prefer sending API key in HTTP header (x-goog-api-key) so it never leaks in URL logs;
+            // fall back to query param only if a browser CORS preflight rejects the custom header.
+            const headers = { ...(init.headers || {}), 'x-goog-api-key': apiKey };
+            try {
+                return await fetch(baseUrl, { ...init, headers });
+            } catch (err) {
+                const sep = baseUrl.includes('?') ? '&' : '?';
+                const fallbackUrl = `${baseUrl}${sep}key=${encodeURIComponent(apiKey)}`;
+                return await fetch(fallbackUrl, init);
+            }
+        }
+
         async function getAutoModelCandidates(apiKey, forceRefresh = false) {
             const tail = apiKey.slice(-6);
             if (!forceRefresh && Array.isArray(cachedAutoModelsList) && cachedAutoModelsList.length > 0 && cachedAutoModelsKeyTail === tail) {
@@ -1865,8 +1969,7 @@
 
             let availableIds = [];
             try {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`;
-                const resp = await fetch(url);
+                const resp = await geminiSecureFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', apiKey);
                 const data = await resp.json();
                 if (resp.ok && Array.isArray(data.models)) {
                     availableIds = data.models
@@ -1920,8 +2023,8 @@
             let lastError = null;
             for (let i = 0; i < candidates.length; i++) {
                 const candidateModel = candidates[i];
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                const resp = await fetch(url, {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+                const resp = await geminiSecureFetch(url, apiKey, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(requestBody)
@@ -1937,7 +2040,7 @@
                     return { data, usedModel: candidateModel };
                 }
 
-                const errMsg = data?.error?.message || `Gemini API 錯誤 (HTTP ${resp.status})`;
+                const errMsg = redactApiKey(data?.error?.message || `Gemini API 錯誤 (HTTP ${resp.status})`);
                 lastError = new Error(errMsg);
 
                 // In auto mode, retry next candidate when model is unavailable, forbidden, rate-limited, or overloaded
@@ -1966,11 +2069,10 @@
             resultEl.textContent = '正在向 Google 查詢此 Key 可用模型...';
 
             try {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`;
-                const resp = await fetch(url);
+                const resp = await geminiSecureFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', apiKey);
                 const data = await resp.json();
                 if (!resp.ok) {
-                    throw new Error(data?.error?.message || `HTTP ${resp.status}`);
+                    throw new Error(redactApiKey(data?.error?.message || `HTTP ${resp.status}`));
                 }
 
                 const models = (data.models || [])
@@ -2582,7 +2684,7 @@
 
             container.innerHTML = '';
             list.forEach(w => {
-                const safeId = escapeHtml(w.id);
+                const safeId = escapeHtml(sanitizeSafeId(w.id));
                 const isAnalyzing = analyzingWorkoutIds.has(w.id);
                 const card = document.createElement('div');
                 card.className = 'border border-orange-200/80 bg-orange-50/30 rounded-xl p-3.5 space-y-2.5';
@@ -3544,15 +3646,16 @@
 
                 group.items.forEach(rec => {
                     const isAnalyzing = analyzingIds.has(rec.id);
-                    const safeId = escapeHtml(rec.id);
+                    const safeId = escapeHtml(sanitizeSafeId(rec.id));
+                    const safeImgSrc = sanitizeSafeImageDataUrl(rec.imageSrc);
                     const card = document.createElement('div');
                     card.className = 'flex flex-col sm:flex-row gap-4 border border-slate-200 rounded-xl p-4 bg-white hover:border-emerald-300 transition shadow-sm';
 
-                    const photoBlock = rec.imageSrc
+                    const photoBlock = safeImgSrc
                         ? `
                             <div class="w-full sm:w-32 flex-shrink-0 flex flex-col gap-1.5">
                                 <div class="relative w-full h-40 sm:w-32 sm:h-32 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 group cursor-zoom-in" onclick="openLightbox('${safeId}')">
-                                    <img src="${rec.imageSrc}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" alt="${escapeHtml(rec.foodName)}">
+                                    <img src="${safeImgSrc}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" alt="${escapeHtml(rec.foodName)}">
                                     ${isAnalyzing ? `<div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center text-white text-xs gap-1.5"><div class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin-fast"></div><span>AI 分析中...</span></div>` : ''}
                                 </div>
                                 <div class="flex gap-1">
@@ -3711,8 +3814,9 @@
         // ============================================================
         function openLightbox(id) {
             const rec = records.find(r => String(r.id) === String(id));
-            if (!rec || !rec.imageSrc) return;
-            document.getElementById('lightboxImg').src = rec.imageSrc;
+            const safeImgSrc = rec ? sanitizeSafeImageDataUrl(rec.imageSrc) : '';
+            if (!rec || !safeImgSrc) return;
+            document.getElementById('lightboxImg').src = safeImgSrc;
             document.getElementById('lightboxCaption').textContent = `${rec.rawDate} ${rec.mealType}｜${rec.foodName}（${rec.calories} kcal）`;
             document.getElementById('lightboxModal').classList.remove('hidden');
         }
@@ -3763,18 +3867,22 @@
         function importBackupJSON(file) {
             document.getElementById('backupImportInput').value = '';
             if (!file) return;
+            if (file.size > MAX_BACKUP_FILE_BYTES) {
+                showToast('備份檔案超過 50 MB 上限，已中止匯入以保護瀏覽器安全', 'error');
+                return;
+            }
 
             const reader = new FileReader();
             reader.onload = async (e) => {
                 try {
                     const data = JSON.parse(e.target.result);
-                    if (!data || (!Array.isArray(data.records) && !Array.isArray(data.workouts) && typeof data.dailyStatusMap !== 'object')) {
+                    if (!data || typeof data !== 'object' || (!Array.isArray(data.records) && !Array.isArray(data.workouts) && typeof data.dailyStatusMap !== 'object')) {
                         throw new Error('備份檔案格式不正確');
                     }
 
-                    const incomingRecords = Array.isArray(data.records) ? data.records : [];
-                    const incomingWorkouts = Array.isArray(data.workouts) ? data.workouts : [];
-                    const incomingStatus = data.dailyStatusMap && typeof data.dailyStatusMap === 'object' ? data.dailyStatusMap : {};
+                    const incomingRecords = Array.isArray(data.records) ? data.records.slice(0, MAX_IMPORT_ITEMS) : [];
+                    const incomingWorkouts = Array.isArray(data.workouts) ? data.workouts.slice(0, MAX_IMPORT_ITEMS) : [];
+                    const incomingStatus = (data.dailyStatusMap && typeof data.dailyStatusMap === 'object' && !Array.isArray(data.dailyStatusMap)) ? data.dailyStatusMap : {};
 
                     const overwrite = await showConfirmDialog(
                         `讀取到 ${incomingRecords.length} 筆餐點、${incomingWorkouts.length} 筆運動與 ${Object.keys(incomingStatus).length} 天身體狀態。將與現有紀錄合併（相同 ID／日期會以備份檔覆蓋），是否繼續？`,
@@ -3784,28 +3892,35 @@
                     );
                     if (!overwrite) return;
 
-                    // Merge records by id
-                    const recMap = new Map(records.map(r => [r.id, r]));
+                    // Merge records by sanitized id (blocks Stored XSS in id / rawDate / imageSrc)
+                    const recMap = new Map(records.map(r => [String(r.id), r]));
                     incomingRecords.forEach(r => {
+                        if (!r || typeof r !== 'object') return;
+                        const safeDate = sanitizeSafeDate(r.rawDate) || getLocalTodayStr();
+                        const ratio = Math.min(5, Math.max(0.05, Number(r.portionRatio) || 1));
+                        const cals = Math.max(0, Number(r.calories) || 0);
+                        const prot = Math.max(0, Number(r.protein) || 0);
+                        const fat = Math.max(0, Number(r.fat) || 0);
+                        const carbs = Math.max(0, Number(r.carbs) || 0);
                         const normalized = {
-                            id: r.id || generateId(),
-                            rawDate: r.rawDate || getLocalTodayStr(),
-                            mealType: r.mealType || '午餐',
-                            foodName: r.foodName || '餐點',
-                            userHint: r.userHint || '',
-                            portionRatio: Number(r.portionRatio) || 1,
-                            baseCalories: r.baseCalories !== undefined ? Number(r.baseCalories) : (Number(r.calories) || 0) / (Number(r.portionRatio) || 1),
-                            baseProtein: r.baseProtein !== undefined ? Number(r.baseProtein) : (Number(r.protein) || 0) / (Number(r.portionRatio) || 1),
-                            baseFat: r.baseFat !== undefined ? Number(r.baseFat) : (Number(r.fat) || 0) / (Number(r.portionRatio) || 1),
-                            baseCarbs: r.baseCarbs !== undefined ? Number(r.baseCarbs) : (Number(r.carbs) || 0) / (Number(r.portionRatio) || 1),
-                            calories: Number(r.calories) || 0,
-                            protein: Number(r.protein) || 0,
-                            fat: Number(r.fat) || 0,
-                            carbs: Number(r.carbs) || 0,
-                            remark: r.remark || '',
-                            imageSrc: r.imageSrc || '',
-                            imgWidth: Number(r.imgWidth) || 0,
-                            imgHeight: Number(r.imgHeight) || 0,
+                            id: sanitizeSafeId(r.id),
+                            rawDate: safeDate,
+                            mealType: ['早餐', '午餐', '晚餐', '點心／其他'].includes(r.mealType) ? r.mealType : '午餐',
+                            foodName: String(r.foodName || '餐點').slice(0, 200),
+                            userHint: String(r.userHint || '').slice(0, 300),
+                            portionRatio: ratio,
+                            baseCalories: r.baseCalories !== undefined ? Math.max(0, Number(r.baseCalories) || 0) : cals / ratio,
+                            baseProtein: r.baseProtein !== undefined ? Math.max(0, Number(r.baseProtein) || 0) : prot / ratio,
+                            baseFat: r.baseFat !== undefined ? Math.max(0, Number(r.baseFat) || 0) : fat / ratio,
+                            baseCarbs: r.baseCarbs !== undefined ? Math.max(0, Number(r.baseCarbs) || 0) : carbs / ratio,
+                            calories: cals,
+                            protein: prot,
+                            fat: fat,
+                            carbs: carbs,
+                            remark: String(r.remark || '').slice(0, 500),
+                            imageSrc: sanitizeSafeImageDataUrl(r.imageSrc),
+                            imgWidth: Math.max(0, Number(r.imgWidth) || 0),
+                            imgHeight: Math.max(0, Number(r.imgHeight) || 0),
                             aiAnalyzed: Boolean(r.aiAnalyzed),
                             createdAt: Number(r.createdAt) || Date.now()
                         };
@@ -3813,19 +3928,21 @@
                     });
                     records = Array.from(recMap.values());
 
-                    // Merge workouts by id
-                    const wMap = new Map(workouts.map(w => [w.id, w]));
+                    // Merge workouts by sanitized id
+                    const wMap = new Map(workouts.map(w => [String(w.id), w]));
                     incomingWorkouts.forEach(w => {
+                        if (!w || typeof w !== 'object') return;
+                        const safeDate = sanitizeSafeDate(w.rawDate) || getLocalTodayStr();
                         const normalized = {
-                            id: w.id || generateId(),
-                            rawDate: w.rawDate || getLocalTodayStr(),
-                            exerciseType: w.exerciseType || '運動',
-                            durationMin: Number(w.durationMin) || 0,
-                            steps: Number(w.steps) || 0,
-                            distanceKm: Number(w.distanceKm) || 0,
-                            intensity: w.intensity || '中等',
-                            caloriesBurned: Number(w.caloriesBurned) || 0,
-                            remark: w.remark || '',
+                            id: sanitizeSafeId(w.id),
+                            rawDate: safeDate,
+                            exerciseType: String(w.exerciseType || '運動').slice(0, 100),
+                            durationMin: Math.max(0, Number(w.durationMin) || 0),
+                            steps: Math.max(0, Math.round(Number(w.steps) || 0)),
+                            distanceKm: Math.max(0, Number(w.distanceKm) || 0),
+                            intensity: ['輕鬆', '中等', '高強度'].includes(w.intensity) ? w.intensity : '中等',
+                            caloriesBurned: Math.max(0, Math.round(Number(w.caloriesBurned) || 0)),
+                            remark: String(w.remark || '').slice(0, 500),
                             aiAnalyzed: Boolean(w.aiAnalyzed),
                             createdAt: Number(w.createdAt) || Date.now()
                         };
@@ -3833,11 +3950,15 @@
                     });
                     workouts = Array.from(wMap.values());
 
-                    // Merge statuses
-                    Object.entries(incomingStatus).forEach(([date, st]) => {
-                        dailyStatusMap[date] = {
-                            water: Number(st.water) || 0,
-                            poop: Number(st.poop) || 0
+                    // Merge statuses safely (strict YYYY-MM-DD key guard prevents prototype pollution & XSS)
+                    Object.keys(incomingStatus).forEach((date) => {
+                        const safeDate = sanitizeSafeDate(date);
+                        if (!safeDate) return;
+                        const st = incomingStatus[date];
+                        if (!st || typeof st !== 'object') return;
+                        dailyStatusMap[safeDate] = {
+                            water: Math.max(0, Number(st.water) || 0),
+                            poop: Math.max(0, Number(st.poop) || 0)
                         };
                     });
 
@@ -4340,19 +4461,20 @@
                     const foodDisplay = ratio !== 1
                         ? `${rec.foodName || ''} [食用 ${Math.round(ratio * 100)}%]`
                         : (rec.foodName || '');
+                    const safeImgSrc = sanitizeSafeImageDataUrl(rec.imageSrc);
                     const row = ws1.addRow([
                         formatDateSlash(rec.rawDate),
                         getWeekdayZh(rec.rawDate),
                         rec.mealType,
-                        rec.imageSrc ? '' : '（無照片）',
-                        foodDisplay,
+                        safeImgSrc ? '' : '（無照片）',
+                        sanitizeExcelText(foodDisplay),
                         Number(rec.calories) || 0,
                         Number(rec.protein) || 0,
                         Number(rec.fat) || 0,
                         Number(rec.carbs) || 0,
                         st ? Number(st.water) || 0 : null,
                         st ? Number(st.poop) || 0 : null,
-                        rec.remark || ''
+                        sanitizeExcelText(rec.remark || '')
                     ]);
 
                     const rowIndex = row.number; // 1-indexed
@@ -4612,13 +4734,13 @@
                     const row = ws3.addRow([
                         formatDateSlash(w.rawDate),
                         getWeekdayZh(w.rawDate),
-                        w.exerciseType || '',
+                        sanitizeExcelText(w.exerciseType || ''),
                         w.intensity || '中等',
                         Number(w.durationMin) || 0,
                         Number(w.steps) || 0,
                         w.distanceKm ? Number(w.distanceKm) : null,
                         Number(w.caloriesBurned) || 0,
-                        w.remark || ''
+                        sanitizeExcelText(w.remark || '')
                     ]);
                     row.height = 24;
                     row.eachCell({ includeEmpty: true }, (cell, colNum) => {
@@ -4758,9 +4880,22 @@
             loadSettings();
             await StorageDB.init();
             const loaded = await StorageDB.loadAll();
-            records = loaded.records;
-            dailyStatusMap = loaded.dailyStatusMap;
-            workouts = loaded.workouts || [];
+            records = (loaded.records || []).map(r => ({
+                ...r,
+                id: sanitizeSafeId(r.id),
+                rawDate: sanitizeSafeDate(r.rawDate) || today,
+                imageSrc: sanitizeSafeImageDataUrl(r.imageSrc)
+            }));
+            dailyStatusMap = {};
+            Object.keys(loaded.dailyStatusMap || {}).forEach(k => {
+                const safeD = sanitizeSafeDate(k);
+                if (safeD) dailyStatusMap[safeD] = loaded.dailyStatusMap[k];
+            });
+            workouts = (loaded.workouts || []).map(w => ({
+                ...w,
+                id: sanitizeSafeId(w.id),
+                rawDate: sanitizeSafeDate(w.rawDate) || today
+            }));
 
             const statusText = document.getElementById('storageStatusText');
             statusText.textContent = StorageDB.useFallback
