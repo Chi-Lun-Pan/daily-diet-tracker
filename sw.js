@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'diet-tracker-pwa-v16';
+const CACHE_VERSION = 'diet-tracker-pwa-v17';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CDN_CACHE = `${CACHE_VERSION}-cdn`;
 
