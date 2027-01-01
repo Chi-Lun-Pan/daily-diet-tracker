@@ -22,14 +22,19 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        html, body {
+        html {
+            overflow-y: auto;
+            overflow-x: clip;
             overscroll-behavior-y: none;
         }
         body {
             font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
             -webkit-tap-highlight-color: transparent;
+            min-height: 100dvh;
+            overflow-x: clip;
+            overscroll-behavior-y: none;
             padding-top: env(safe-area-inset-top);
-            padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+            padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
         }
         button, input, select, textarea {
             touch-action: manipulation;
@@ -62,16 +67,16 @@
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     </style>
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800">
+<body class="bg-slate-50 text-slate-800">
 
     <!-- Toast Notification Container -->
     <div id="toastContainer" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <!-- Main Container -->
-    <div class="max-w-5xl mx-auto px-3 pt-3 sm:p-6 lg:p-8">
+    <div class="max-w-5xl mx-auto px-3 pt-3 pb-2 sm:px-6 sm:pt-4 sm:pb-3">
 
         <!-- Compact Native App-Style Header -->
-        <header class="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-2xl px-4 py-3.5 sm:px-6 sm:py-5 shadow-md mb-4 sm:mb-6">
+        <header class="bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 shadow-md mb-3.5 sm:mb-4">
             <div class="flex items-center justify-between gap-2.5">
                 <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="switchAppPage('home')">
                     <img src="/icons/icon-192.png" alt="App Icon" class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl shadow-sm ring-2 ring-white/25 flex-shrink-0 object-cover bg-emerald-700">
@@ -84,19 +89,25 @@
                 </div>
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
                     <div id="authHeaderSlot" class="hidden flex items-center"></div>
-                    <button onclick="openAiSettingsModal()" id="aiSettingsBtn" class="bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
-                        <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>
-                        <span class="hidden sm:inline">✨ AI 設定</span>
-                        <span class="sm:hidden">AI</span>
+                    <button type="button" id="headerNavHome" onclick="switchAppPage('home')" class="hidden md:inline-flex bg-white/30 hover:bg-white/35 active:scale-95 backdrop-blur-sm border border-white/40 text-white text-sm font-bold px-3 py-2 rounded-xl transition items-center gap-1">
+                        <span>🏠</span><span>今日</span>
                     </button>
-                    <button onclick="switchAppPage('calendar')" class="hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition items-center gap-1.5">
+                    <button type="button" id="headerNavCalendar" onclick="switchAppPage('calendar')" class="hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3 py-2 rounded-xl transition items-center gap-1">
                         <span>📅</span><span>行事曆</span>
                     </button>
-                    <button onclick="openGoalSettingsModal()" id="goalSettingsBtn" class="hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3.5 py-2 rounded-xl transition items-center gap-1.5">
-                        <span>🎯 目標</span>
+                    <button type="button" onclick="openQuickAddForActiveContext()" class="hidden md:inline-flex bg-white text-emerald-800 hover:bg-emerald-50 active:scale-95 text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition items-center gap-1">
+                        <span>＋</span><span>新增紀錄</span>
                     </button>
-                    <button onclick="openExcelExportModal()" class="hidden md:inline-flex bg-white text-emerald-800 hover:bg-emerald-50 active:scale-95 text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition items-center gap-1.5">
-                        <span>📊</span> 匯出
+                    <button onclick="openAiSettingsModal()" id="aiSettingsBtn" class="bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-2 rounded-xl transition flex items-center justify-center gap-1.5">
+                        <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>
+                        <span class="hidden lg:inline">✨ AI</span>
+                        <span class="lg:hidden">AI</span>
+                    </button>
+                    <button onclick="openExcelExportModal()" class="hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3 py-2 rounded-xl transition items-center gap-1">
+                        <span>📊</span><span>匯出</span>
+                    </button>
+                    <button type="button" id="headerNavSettings" onclick="switchAppPage('settings')" class="hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3 py-2 rounded-xl transition items-center gap-1">
+                        <span>⚙️</span><span>設定</span>
                     </button>
                     <button type="button" id="pwaInstallBtn" onclick="handlePwaInstallClick()" class="hidden bg-emerald-950/40 hover:bg-emerald-950/60 active:scale-95 backdrop-blur-sm border border-emerald-200/35 text-emerald-50 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 rounded-xl transition flex items-center justify-center gap-1" title="安裝到手機主畫面，像原生 App 一樣全螢幕使用">
                         <span>📲</span>
@@ -294,8 +305,8 @@
                 </div>
 
                 <!-- Grouped Records Container -->
-                <div id="recordsContainer" class="space-y-6">
-                    <p id="emptyState" class="text-center text-slate-400 py-10">尚無餐點記錄，請點擊下方中央「＋」按鈕開始記錄。</p>
+                <div id="recordsContainer" class="space-y-4">
+                    <p id="emptyState" class="text-center text-slate-400 py-6 text-sm">尚無餐點記錄，請點擊下方中央「＋」按鈕開始記錄。</p>
                 </div>
             </section>
         </div>
@@ -628,7 +639,7 @@
         <!-- ==================== END PAGE 3: SETTINGS ==================== -->
 
         <!-- Storage Info Footer -->
-        <footer class="mt-6 mb-4 text-center text-xs text-slate-400">
+        <footer class="mt-4 text-center text-[11px] text-slate-400">
             <span id="storageStatusText">💾 本機儲存就緒 (IndexedDB)</span> · 所有紀錄與照片皆儲存於你的裝置本機。
         </footer>
     </div>
@@ -6054,6 +6065,20 @@
                     btn.className = 'flex flex-col items-center justify-center gap-0.5 py-1.5 text-emerald-600 font-bold active:scale-95 transition';
                 } else {
                     btn.className = 'flex flex-col items-center justify-center gap-0.5 py-1.5 text-slate-500 hover:text-slate-800 font-medium active:scale-95 transition';
+                }
+            });
+
+            const headerNavTabs = {
+                home: document.getElementById('headerNavHome'),
+                calendar: document.getElementById('headerNavCalendar'),
+                settings: document.getElementById('headerNavSettings')
+            };
+            Object.entries(headerNavTabs).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === page) {
+                    btn.className = 'hidden md:inline-flex bg-white/30 hover:bg-white/35 active:scale-95 backdrop-blur-sm border border-white/40 text-white text-sm font-bold px-3 py-2 rounded-xl transition items-center gap-1';
+                } else {
+                    btn.className = 'hidden md:inline-flex bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-sm border border-white/20 text-white text-sm font-medium px-3 py-2 rounded-xl transition items-center gap-1';
                 }
             });
 
